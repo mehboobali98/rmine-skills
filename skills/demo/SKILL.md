@@ -136,8 +136,12 @@ It renders the opening screens, zoom shots and closing card, cuts page loads
 out of the take, encodes `demo.mp4` with chapter markers to fit the limit, and
 writes `screens.png` (every rendered screen and zoom shot), `sheet.png` (each
 step's final frame), `demo-chapters.json` and `comment.txt`. It prints
-`comment:` and one `attach:` line per file. A screen with text under the
-legibility floor stops it and names the text.
+`comment:` and one `attach:` line per file.
+
+Exit 2 naming text that is not legible (too small, off the frame, or
+overflowing its box): shorten that text in `$OUT/chapters.json` or
+`$OUT/story.json`, and in `scenes.json` so a new take keeps it, then assemble
+again. No new take is needed.
 
 Exit 5: the video can't fit the limit and stay readable. Ask the developer
 with AskUserQuestion: screenshots instead, or `--parts 2` for two videos on

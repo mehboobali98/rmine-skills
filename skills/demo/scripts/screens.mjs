@@ -17,6 +17,9 @@ export const NEUTRAL_THEME = {
   font_css: '',
 };
 
+/** Thrown when a rendered screen has text under the floor, off the frame or overflowing its box. */
+export class IllegibleError extends Error {}
+
 /** Zoom marks, the Now chip and the pointer cues share this yellow. */
 export const MARK = { fill: '#F8B437', ink: '#2B2105' };
 
@@ -53,6 +56,21 @@ export function resolveTheme(theme = {}) {
     }
   }
   return { theme: { ...NEUTRAL_THEME, ...(errors.length ? {} : theme) }, errors };
+}
+
+/**
+ * Whether a font stylesheet answers in time. Assembly drops one that doesn't, so no frame waits on it.
+ * @param {string} url
+ * @param {number} [timeoutMs]
+ * @returns {Promise<boolean>}
+ */
+export async function fontCssLoads(url, timeoutMs = WAIT_MS) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -162,9 +180,10 @@ function tokens(theme) {
   ].join(';');
 }
 
-function head(theme, css) {
+// A script after a pending stylesheet would hold up DOMContentLoaded, so any script goes first.
+function head(theme, css, script = '') {
   const fonts = theme.font_css ? `<link rel="stylesheet" href="${escape(theme.font_css)}">` : '';
-  return `<!doctype html><html><head><meta charset="utf-8">${fonts}<style>:root{${tokens(theme)}}${css}</style></head>`;
+  return `<!doctype html><html><head><meta charset="utf-8">${script}${fonts}<style>:root{${tokens(theme)}}${css}</style></head>`;
 }
 
 const BASE_CSS = `*{box-sizing:border-box;margin:0;padding:0}
@@ -222,6 +241,7 @@ function bandCss(viewport, size) {
 .why{font-size:21px;line-height:1.3;color:rgba(255,255,255,.84);margin-top:6px;max-width:calc(100% - 380px)}
 .band code{background:rgba(255,255,255,.15);color:#fff}
 .right{position:absolute;right:0;top:36px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:360px}
+.right .tag{max-width:360px;overflow:hidden}
 .ticket{font-size:16px;color:rgba(255,255,255,.72)}`;
 }
 
@@ -303,7 +323,7 @@ html,body{width:${viewport.width}px;height:${viewport.height}px;background:var(-
 .ring{position:absolute;border:3px solid var(--marker);border-radius:8px;box-shadow:0 0 0 6px rgba(248,180,55,.28)}
 .label{position:absolute;left:0;top:0;background:var(--marker);color:var(--marker-ink);font-size:24px;font-weight:500;padding:8px 14px;border-radius:8px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .label .num{display:inline-grid;place-items:center;width:34px;height:34px;margin:-4px 10px -4px -4px;border-radius:50%;background:var(--ink);color:#fff;font-size:22px;font-weight:700;vertical-align:middle}`;
-  return `${head(theme, css)}${LAYOUT_SCRIPT}<body><div class="z blur"></div><div class="z sharp"></div>${rings}${labels}</body></html>`;
+  return `${head(theme, css, LAYOUT_SCRIPT)}<body><div class="z blur"></div><div class="z sharp"></div>${rings}${labels}</body></html>`;
 }
 
 /**
@@ -351,6 +371,6 @@ export async function renderStill(page, html, file, { width, height }) {
   await Promise.race([page.evaluate(() => document.fonts.ready.then(() => true)), page.waitForTimeout(WAIT_MS)]);
   await page.evaluate(() => window.__layout?.());
   const problems = await legibilityProblems(page);
-  if (problems.length) throw new Error(`${path.basename(file)} is not legible:\n- ${problems.join('\n- ')}`);
+  if (problems.length) throw new IllegibleError(`${path.basename(file)} is not legible:\n- ${problems.join('\n- ')}`);
   await page.screenshot({ path: file, omitBackground: true });
 }

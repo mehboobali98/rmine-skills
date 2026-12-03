@@ -7,7 +7,8 @@ import { planEncode, ffmetadata, frameSize, formatTime } from './lib.mjs';
 import { renderComment } from './comment.mjs';
 import { buildTimeline, placeBeats, splitPoint, stepBand } from './storyboard.mjs';
 import {
-  resolveTheme, imageOf, pageHtml, changeHtml, casesHtml, closingHtml, heldHtml, shotHtml, renderStill,
+  resolveTheme, imageOf, pageHtml, changeHtml, casesHtml, closingHtml, heldHtml, shotHtml, renderStill, fontCssLoads,
+  IllegibleError,
 } from './screens.mjs';
 import {
   FPS, snapJoin, frameSeconds, stillClip, footageClip, moveClip, overlayBand, xfadeChain,
@@ -87,12 +88,14 @@ function tile(files, out, workDir) {
  * Renders frames and zoom shots into .render/ and builds clips in .clips/. Every rendered screen
  * and shot is kept for screens.png, every step's still under its band for sheet.png.
  */
-function makeStudio({ page, theme, story, outDir }, viewport, chapters) {
+function makeStudio({ page, theme, story, outDir }, viewport, chapters, { cells }) {
   const renderDir = path.join(outDir, '.render');
   const clipDir = path.join(outDir, '.clips');
   fs.mkdirSync(renderDir, { recursive: true });
   fs.mkdirSync(clipDir, { recursive: true });
-  const cellFiles = [story.change?.before.cell, story.change?.now.cell, ...(story.cases?.rows || []).map((row) => row.cell)].filter(Boolean);
+  const cellFiles = cells
+    ? [story.change?.before.cell, story.change?.now.cell, ...(story.cases?.rows || []).map((row) => row.cell)].filter(Boolean)
+    : [];
   const images = Object.fromEntries(cellFiles.map((file) => [file, imageOf(path.join(outDir, file))]));
   const stillFile = (scene) => path.join(outDir, chapters.find((c) => c.scene === scene).still);
   const stillUris = new Map();
@@ -207,7 +210,7 @@ async function assembleVideo(ctx) {
   }
   const raw = path.join(opts.outDir, 'raw.webm');
   const video = { ...ctx, raw, viewport: sizeOf(raw) };
-  const studio = makeStudio(ctx, video.viewport, chapters);
+  const studio = makeStudio(ctx, video.viewport, chapters, { cells: true });
   try {
     const cut = opts.parts === 2 ? splitPoint(chapters) : chapters.length;
     const groups = opts.parts === 2 ? [chapters.slice(0, cut), chapters.slice(cut)] : [chapters];
@@ -235,7 +238,7 @@ async function assembleScreenshots(ctx) {
   const { opts, story, chapters } = ctx;
   const shot = (c) => path.join(opts.outDir, `scene-${String(c.scene).padStart(2, '0')}.png`);
   const viewport = sizeOf(shot(chapters[0]));
-  const studio = makeStudio(ctx, viewport, chapters);
+  const studio = makeStudio(ctx, viewport, chapters, { cells: false });
   const size = frameSize(viewport);
   const groups = [{ name: 'Demo', count: chapters.length }];
   try {
@@ -285,11 +288,19 @@ async function main() {
     return 2;
   }
   const story = readJson(storyFile);
+  if (theme.font_css && !await fontCssLoads(theme.font_css)) {
+    process.stderr.write(`theme.font_css did not load in 5 s; using the fallback font.\n`);
+    theme.font_css = '';
+  }
   const browser = await chromium.launch();
   let result;
   try {
     const ctx = { opts, story, theme, chapters, outDir: opts.outDir, page: await browser.newPage() };
     result = screenshots ? await assembleScreenshots(ctx) : await assembleVideo(ctx);
+  } catch (err) {
+    if (!(err instanceof IllegibleError)) throw err;
+    process.stderr.write(`${err.message}\nShorten it in chapters.json or story.json, then assemble again.\n`);
+    return 2;
   } finally {
     await browser.close();
   }

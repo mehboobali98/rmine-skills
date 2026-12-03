@@ -125,6 +125,9 @@ function expectError(item) {
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const wordsIn = (text) => text.trim().split(/\s+/).filter(Boolean).length;
 const CASE_FIELDS = ['name', 'input', 'note', 'setup', 'expect'];
+const MAX_CAPTION = 60;
+const MAX_CASE_NAME = 30;
+const QA_MIN_WIDTH = 1280;
 
 function contextErrors(script) {
   const { context } = script;
@@ -168,6 +171,7 @@ function casesErrors(cases) {
       errors.push(`${at}: name, input, note, setup and expect are required`);
       return;
     }
+    if (row.name.length > MAX_CASE_NAME) errors.push(`${at}: name is ${MAX_CASE_NAME} characters or fewer`);
     if (wordsIn(row.note) > 4) errors.push(`${at}: note is 4 words or fewer`);
     if (seen.has(row.name)) errors.push(`${at}: name is used twice`);
     seen.add(row.name);
@@ -195,6 +199,9 @@ export function validateScript(script) {
   if (!['video', 'screenshots'].includes(script.mode)) errors.push('mode must be "video" or "screenshots"');
   const vp = script.viewport;
   if (!vp || !Number.isInteger(vp.width) || !Number.isInteger(vp.height)) errors.push('viewport needs integer width and height');
+  else if ((script.change !== undefined || script.cases !== undefined) && vp.width < QA_MIN_WIDTH) {
+    errors.push(`viewport must be at least ${QA_MIN_WIDTH} wide for the QA screens`);
+  }
   if (script.hide !== undefined && !(Array.isArray(script.hide) && script.hide.every((h) => typeof h === 'string' && h))) {
     errors.push('hide is a list of CSS selectors');
   }
@@ -216,6 +223,7 @@ export function validateScript(script) {
   script.scenes.forEach((scene, i) => {
     const at = `scene ${i + 1}`;
     if (typeof scene.caption !== 'string' || !scene.caption.trim()) errors.push(`${at}: caption is required`);
+    else if (scene.caption.length > MAX_CAPTION) errors.push(`${at}: caption is ${MAX_CAPTION} characters or fewer`);
     const continues = i > 0 && scene.start === undefined;
     if (!continues && (typeof scene.start !== 'string' || !scene.start.startsWith('/'))) {
       errors.push(`${at}: start must be a path starting with /`);

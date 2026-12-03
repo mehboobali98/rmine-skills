@@ -1,13 +1,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import {
   NEUTRAL_THEME, resolveTheme, bandHtml, changeHtml, casesHtml, closingHtml, heldHtml, pageHtml, shotHtml, imageOf,
-  renderStill,
+  renderStill, fontCssLoads,
 } from './screens.mjs';
 import { frameSize } from './lib.mjs';
 import { groupShots } from './storyboard.mjs';
@@ -232,4 +233,45 @@ test('the cases screen lines its columns up across rows', async () => {
   await render(frame(casesHtml({ story, page: 0, images }), { ...BAND, group: 0, segment: 1 }), 'columns.png');
   const lefts = await page.evaluate(() => [...document.querySelectorAll('.rb')].map((row) => row.children[1].getBoundingClientRect().left));
   assert.equal(new Set(lefts.map(Math.round)).size, 1, `input column lefts ${lefts}`);
+});
+
+async function hangingServer() {
+  const server = http.createServer(() => {});
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${server.address().port}/fonts.css`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+test('a font stylesheet that never answers does not hold up a zoom shot', { timeout: 20000 }, async () => {
+  const hang = await hangingServer();
+  try {
+    const shot = { window: { x: 0, y: 0, width: 640, height: 400 }, marks: [{ label: 'One', x: 100, y: 100, width: 50, height: 30, n: null }] };
+    const began = Date.now();
+    await render(shotHtml({ theme: { ...NEUTRAL_THEME, font_css: hang.url }, viewport: VIEW, still: imageOf(png('still-font.png', '1280x800', 'gray')).uri, shot }), 'font-shot.png', VIEW);
+    assert.ok(Date.now() - began < 10000, `took ${Date.now() - began} ms`);
+    const placed = await page.evaluate(() => document.querySelector('.label').style.left);
+    assert.notEqual(placed, '', 'the label was placed');
+  } finally {
+    hang.close();
+  }
+});
+
+test('fontCssLoads says whether a font stylesheet answers in time', async () => {
+  const hang = await hangingServer();
+  try {
+    assert.equal(await fontCssLoads(hang.url, 500), false);
+  } finally {
+    hang.close();
+  }
+  const ok = http.createServer((req, res) => res.end('body{}'));
+  await new Promise((resolve) => ok.listen(0, '127.0.0.1', resolve));
+  try {
+    assert.equal(await fontCssLoads(`http://127.0.0.1:${ok.address().port}/fonts.css`, 500), true);
+  } finally {
+    ok.close();
+  }
+});
+
+test('a case tag too long for the band is reported, not drawn over the caption', async () => {
+  const band = { ...BAND, caption: 'A sixty character caption that names exactly what to notice', tag: { letter: 'A', name: 'A forty-nine character case name that runs long!!' } };
+  await assert.rejects(render(frame(null, band), 'long-tag.png'), /overflows its box/);
 });

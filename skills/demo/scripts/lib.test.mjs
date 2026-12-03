@@ -241,3 +241,20 @@ test('a cases row without a cell has no crop', () => {
   assert.equal(storyOf(script).cases.rows[2].cell, null);
   assert.ok(!cellCaptures(script).get(0).some((c) => c.file === 'cell-case-3.png'));
 });
+
+test('validateScript keeps captions, case names and the viewport inside what the screens can show', () => {
+  const long = structuredClone(QA_SCRIPT);
+  long.scenes[0].caption = 'x'.repeat(61);
+  long.cases.rows[0].name = 'n'.repeat(31);
+  long.scenes[0].case = long.cases.rows[0].name;
+  long.scenes[1].case = long.cases.rows[0].name;
+  long.viewport = { width: 1024, height: 768 };
+  assert.deepEqual(validateScript(long), [
+    'viewport must be at least 1280 wide for the QA screens',
+    'cases row 1: name is 30 characters or fewer',
+    'scene 1: caption is 60 characters or fewer',
+  ]);
+  const plain = structuredClone(SCRIPT);
+  plain.viewport = { width: 1024, height: 768 };
+  assert.deepEqual(validateScript(plain), []);
+});

@@ -215,3 +215,23 @@ test('a bad theme exits 2 and names it', async () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /theme\.frame must be a #rrggbb colour/);
 });
+
+test('screenshots mode works with QA fields, which it does not crop cells for', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-assemble-'));
+  ['scene-01.png', 'scene-02.png'].forEach((name) => colour(dir, name, 'gray'));
+  fs.writeFileSync(path.join(dir, 'chapters.json'), JSON.stringify(CHAPTERS.map((c) => ({ ...c, start: null, end: null, still: null, boxes: [] }))));
+  fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(FULL_STORY));
+  const r = await assemble(dir, ['--limit-mb', '5']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(read(dir, 'comment.txt'), /\| A\. One match \| @jane\.doe@ \| Jane Doe \| Jane Doe \| Step 1 \|/);
+});
+
+test('text too wide for its screen stops assembly with a way to fix it', async () => {
+  const wide = CHAPTERS.map((c, i) => (i === 0 ? { ...c, caption: 'W'.repeat(60), boxes: [] } : c));
+  const dir = videoDir({ story: EMPTY_STORY, chapters: wide });
+  const r = await assemble(dir, ['--limit-mb', '5']);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /"W{30}" overflows its box/);
+  assert.match(r.stderr, /Shorten it in chapters\.json or story\.json, then assemble again\./);
+  assert.doesNotMatch(r.stderr, /at renderStill|\.mjs:\d+/);
+});
