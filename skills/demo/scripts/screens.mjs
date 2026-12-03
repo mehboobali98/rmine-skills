@@ -28,6 +28,15 @@ const STAGE_FLOOR_PX = 22;
 const BAND_FLOOR_PX = 16;
 const WAIT_MS = 5000;
 const BAND_GAP = 16;
+const CAPTION_PX = 28;
+const CAPTION_MIN_PX = 22;
+// Fallback system fonts differ in width (a Linux runner's is wider than macOS's), so the caption
+// steps down to fit its box, never below 22px; past that the legibility check reports it.
+const FIT_SCRIPT = `<script>window.__layout = () => {
+  const cap = document.querySelector('.cap');
+  let size = ${CAPTION_PX};
+  while (cap && cap.scrollWidth > cap.clientWidth && size > ${CAPTION_MIN_PX}) cap.style.fontSize = (size -= 1) + 'px';
+};</script>`;
 const ARROW = '<svg width="44" height="26" viewBox="0 0 44 26"><path d="M6 13h29m-9-8 9 8-9 8" fill="none" stroke="#8C8C8C"'
   + ' stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -236,7 +245,7 @@ function bandCss(viewport, size) {
 .segs i.now{background:var(--bar-on)}
 .group span{font-size:16px;color:rgba(255,255,255,.72);white-space:nowrap}
 .group.now span{color:#fff;font-weight:500}
-.cap{font-size:28px;font-weight:700;margin-top:12px;min-height:36px;max-width:calc(100% - 380px);white-space:nowrap}
+.cap{font-size:${CAPTION_PX}px;font-weight:700;margin-top:12px;min-height:36px;max-width:calc(100% - 380px);white-space:nowrap}
 .cap .step{font-size:19px;font-weight:500;color:var(--bar-on);margin-right:14px}
 .why{font-size:21px;line-height:1.3;color:rgba(255,255,255,.84);margin-top:6px;max-width:calc(100% - 380px)}
 .band code{background:rgba(255,255,255,.15);color:#fff}
@@ -272,7 +281,7 @@ html,body{width:${size.width}px;height:${size.height}px;background:transparent}
 ${SCREEN_CSS}
 ${bandCss(viewport, size)}`;
   const stageHtml = stage === null ? '' : `<div class="stage">${stage}</div>`;
-  return `${head(theme, css)}<body><div class="canvas"></div>${stageHtml}${bandHtml({ groups, band, issue })}</body></html>`;
+  return `${head(theme, css, FIT_SCRIPT)}<body><div class="canvas"></div>${stageHtml}${bandHtml({ groups, band, issue })}</body></html>`;
 }
 
 const LAYOUT_SCRIPT = `<script>window.__layout = () => {

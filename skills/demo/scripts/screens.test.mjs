@@ -275,3 +275,11 @@ test('a case tag too long for the band is reported, not drawn over the caption',
   const band = { ...BAND, caption: 'A sixty character caption that names exactly what to notice', tag: { letter: 'A', name: 'A forty-nine character case name that runs long!!' } };
   await assert.rejects(render(frame(null, band), 'long-tag.png'), /overflows its box/);
 });
+
+test('a caption in a wide font shrinks to fit its box, not below 22px', async () => {
+  const theme = { ...NEUTRAL_THEME, font: 'Verdana, "DejaVu Sans", sans-serif' };
+  const band = { ...BAND, caption: 'A sixty character caption that names exactly what to notice' };
+  await render(frame(null, band, theme), 'wide-font.png');
+  const size = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.cap')).fontSize));
+  assert.ok(size >= 22 && size < 28, `caption at ${size}px`);
+});
