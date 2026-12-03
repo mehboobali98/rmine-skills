@@ -158,7 +158,7 @@ test('record renders a caption frame per scene around the viewport', async () =>
   assert.equal(r.status, 0, r.stderr);
   const chapters = JSON.parse(fs.readFileSync(path.join(r.out, 'chapters.json'), 'utf8'));
   assert.deepEqual(chapters.map((c) => c.frame), ['frame-01.png', 'frame-02.png']);
-  assert.deepEqual(pngSize(path.join(r.out, 'frame-01.png')), [1360, 964]);
+  assert.deepEqual(pngSize(path.join(r.out, 'frame-01.png')), [1360, 1000]);
 });
 
 test('the current step fills its progress segment as the scene plays', async () => {

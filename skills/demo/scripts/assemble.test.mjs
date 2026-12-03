@@ -68,7 +68,7 @@ function withFrames(dir, colours) {
   const chapters = JSON.parse(fs.readFileSync(path.join(dir, 'chapters.json'), 'utf8'));
   chapters.forEach((c, i) => {
     c.frame = `frame-0${i + 1}.png`;
-    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=${colours[i]}:size=720x564`, '-frames:v', '1', path.join(dir, c.frame)]);
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=${colours[i]}:size=720x600`, '-frames:v', '1', path.join(dir, c.frame)]);
   });
   fs.writeFileSync(path.join(dir, 'chapters.json'), JSON.stringify(chapters));
 }
@@ -85,7 +85,7 @@ test('each scene shows its caption frame around the video', async () => {
   assert.equal(r.status, 0, r.stderr);
   const mp4 = path.join(dir, 'demo.mp4');
   const height = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=height', '-of', 'csv=p=0', mp4]).toString());
-  assert.equal(height, 564);
+  assert.equal(height, 600);
   const first = bottomPixel(mp4, 2);
   const second = bottomPixel(mp4, 7);
   assert.ok(first[0] > 180 && first[2] < 80, `scene 1 band ${first}`);
@@ -100,7 +100,7 @@ test('screenshots get their caption frame', async () => {
   const shots = r.stdout.match(/^attach: (.*)$/gm).map((l) => l.slice(8));
   assert.equal(shots.length, 2);
   const buf = fs.readFileSync(shots[0]);
-  assert.deepEqual([buf.readUInt32BE(16), buf.readUInt32BE(20)], [720, 564]);
+  assert.deepEqual([buf.readUInt32BE(16), buf.readUInt32BE(20)], [720, 600]);
 });
 
 test('gaps between scenes are cut out, and the chapters re-timed', async () => {
