@@ -127,6 +127,7 @@ async function runScene(page, scene, ctx, stopAfter) {
   ctx.ready();
   if (filmed) await page.waitForTimeout(PACE.lead);
   const steps = stopAfter === undefined ? scene.steps || [] : (scene.steps || []).slice(0, stopAfter);
+  if (filmed && steps.length) await setHalo(page, ctx.state, true);
   for (const [i, step] of steps.entries()) {
     try {
       await runStep(page, step, ctx);
@@ -145,7 +146,15 @@ async function runScene(page, scene, ctx, stopAfter) {
       throw new SceneFailure(1, `check ${describe(item)} did not pass`);
     }
   }
-  if (filmed) await page.waitForTimeout(PACE.hold);
+  if (filmed) {
+    await setHalo(page, ctx.state, false);
+    await page.waitForTimeout(PACE.hold);
+  }
+}
+
+async function setHalo(page, state, shown) {
+  state.haloHidden = !shown;
+  await page.evaluate((show) => (show ? window.__demo.showHalo() : window.__demo.hideHalo()), shown);
 }
 
 async function snapshot(page, outDir, name) {
@@ -187,7 +196,7 @@ async function main() {
 
   const filmed = args.mode === 'record';
   const videoDir = path.join(args.outDir, '.video');
-  const state = { pointer: null, pointerHidden: args.mode === 'screenshots', hide: script.hide || [] };
+  const state = { pointer: null, pointerHidden: args.mode === 'screenshots', haloHidden: false, hide: script.hide || [] };
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: script.viewport,

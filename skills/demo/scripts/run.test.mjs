@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startFixture, sessionWithCookie, VALID_COOKIE } from './fixture-app.mjs';
 import { formatTime, barGeometry } from './lib.mjs';
+import { chromium } from 'playwright';
 
 const RUN = new URL('./run.mjs', import.meta.url).pathname;
 
@@ -324,4 +325,41 @@ test('an invalid script exits 2 before opening a browser', async () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /no scenes/);
   assert.deepEqual(fs.readdirSync(r.out), []);
+});
+
+test('a filmed scene shows the halo while it runs and hides it once its checks pass', async () => {
+  const r = await run('record', {
+    ...SCRIPT,
+    scenes: [
+      {
+        caption: 'Click',
+        start: '/items',
+        steps: [{ click: { role: 'button', name: 'Hide closed' } }],
+        expect: [{ visible: { css: '[data-demo-halo]' } }],
+      },
+      { caption: 'Hold', expect: [{ hidden: { css: '[data-demo-halo]' } }] },
+    ],
+  });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('a click draws a 4px yellow ring that starts at 18px radius', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript({ path: new URL('./overlay.js', import.meta.url).pathname });
+    await page.goto('data:text/html,<body style="height:400px"></body>');
+    const ring = await page.evaluate(() => {
+      document.dispatchEvent(new MouseEvent('mousedown', { clientX: 100, clientY: 120, bubbles: true }));
+      const el = document.querySelector('[data-demo-ripple]');
+      const style = getComputedStyle(el);
+      return {
+        width: style.width, border: style.borderTopWidth, colour: style.borderTopColor, start: el.style.transform,
+        left: el.style.left, top: el.style.top,
+      };
+    });
+    assert.deepEqual(ring, { width: '72px', border: '4px', colour: 'rgb(248, 180, 55)', start: 'scale(0.5)', left: '64px', top: '84px' });
+  } finally {
+    await browser.close();
+  }
 });
