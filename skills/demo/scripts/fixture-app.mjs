@@ -17,6 +17,15 @@ const PAGES = {
     <button onclick="document.querySelector('h1').textContent = 'Saved ' + document.getElementById('name').value">Save</button>`,
 };
 
+const OWNER_SELECT = 'style="width:220px;height:34px"';
+PAGES['/owners'] = `<h1>Owners</h1>
+  <table><tr><th>Requested by</th><th>Owner</th></tr>
+  <tr id="row-jane"><td>jane.doe</td><td><select ${OWNER_SELECT}><option>Jane Doe</option><option>Select user</option></select>
+    <span class="hint">Suggested</span></td></tr>
+  <tr id="row-sam"><td>sam-lee</td><td><select ${OWNER_SELECT}><option>Select user</option><option>Sam Lee</option></select></td></tr>
+  <tr id="row-ann"><td>ann.k</td><td><select ${OWNER_SELECT}><option>Ann K</option></select></td></tr></table>
+  <p id="far" style="margin-top:2000px">Far</p>`;
+
 PAGES['/board'] = `<h1>Board</h1>
   <div id="card" draggable="true" style="width:120px;padding:8px;border:1px solid #999">Card</div>
   <div id="zone" style="margin-top:40px;width:240px;height:80px;border:2px dashed #999">Drop zone</div>

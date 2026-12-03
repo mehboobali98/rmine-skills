@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  formatTime, planEncode, validateScript, sheetTime, ffmetadata, syncTimes, findSync, frameHtml, frameSize, barGeometry,
+  formatTime, planEncode, validateScript, sheetTime, ffmetadata, syncTimes, findSync, frameSize, barGeometry,
   storyOf, cellCaptures,
 } from './lib.mjs';
 
@@ -84,30 +84,9 @@ test('frameSize puts the video in a padded window above the caption', () => {
   assert.deepEqual(frameSize({ width: 1280, height: 800 }), { width: 1360, height: 1000, x: 40, y: 40 });
 });
 
-test('frameHtml shows the step, caption, subject and time, escaped', () => {
-  const html = frameHtml({
-    n: 2, total: 5, time: '0:14', length: '0:47', caption: 'Rows <b>& more</b>', subject: 'Racks', viewport: { width: 1280, height: 800 },
-  });
-  assert.match(html, />Step 2 of 5</);
-  assert.match(html, />0:14 \/ 0:47</);
-  assert.match(html, />Racks</);
-  assert.match(html, /Rows &lt;b&gt;&amp; more&lt;\/b&gt;/);
-  assert.equal((html.match(/<i class="(done|now)?">/g) || []).length, 5);
-  assert.equal((html.match(/<i class="done">/g) || []).length, 1);
-});
-
 test('barGeometry places each step segment under the window', () => {
   assert.deepEqual(barGeometry({ width: 1280, height: 800 }, 5, 1), { x: 42, y: 870, width: 250, height: 4 });
   assert.deepEqual(barGeometry({ width: 1280, height: 800 }, 5, 2), { x: 298, y: 870, width: 250, height: 4 });
-});
-
-test('frameHtml leaves the current segment open for the live fill', () => {
-  const html = frameHtml({ n: 2, total: 5, time: '0:14', length: '0:47', caption: 'c', subject: 's', viewport: { width: 1280, height: 800 } });
-  assert.match(html, /M300 870H546A2 2 0 0 1 546 874H300A2 2 0 0 1 300 870Z/);
-});
-
-test('frameHtml leaves the time out for screenshots', () => {
-  assert.doesNotMatch(frameHtml({ n: 1, total: 2, time: null, length: null, caption: 'x', subject: 's', viewport: { width: 800, height: 500 } }), /class="time"/);
 });
 
 test('sheetTime shows the end of a scene, where its check passed', () => {

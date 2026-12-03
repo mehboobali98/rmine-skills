@@ -91,54 +91,6 @@ export function barGeometry(viewport, total, n) {
 }
 
 /**
- * HTML for one scene's frame: a light canvas with a transparent rounded window for the video, and the caption below.
- * @param {{n: number, total: number, time: string|null, length: string|null, caption: string, subject: string,
- *   viewport: {width: number, height: number}}} frame
- * @returns {string}
- */
-export function frameHtml({ n, total, time, length, caption, subject, viewport }) {
-  const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const size = frameSize(viewport);
-  const { x, y } = size;
-  const w = viewport.width;
-  const h = viewport.height;
-  const r = FRAME.radius;
-  const hole = `M0 0H${size.width}V${size.height}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}`
-    + `V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}`
-    + `A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
-  const bar = barGeometry(viewport, total, n);
-  const end = bar.height / 2;
-  const open = time
-    ? ` M${bar.x + end} ${bar.y}H${bar.x + bar.width - end}A${end} ${end} 0 0 1 ${bar.x + bar.width - end} ${bar.y + bar.height}`
-      + `H${bar.x + end}A${end} ${end} 0 0 1 ${bar.x + end} ${bar.y}Z`
-    : '';
-  const bars = Array.from({ length: total }, (_, i) => {
-    if (i < n - 1) return '<i class="done"></i>';
-    return i === n - 1 ? '<i class="now"></i>' : '<i class=""></i>';
-  }).join('');
-  return `<!doctype html><html><head><style>
-html,body{margin:0;width:${size.width}px;height:${size.height}px;background:transparent;overflow:hidden;
-font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.canvas{position:absolute;inset:0;clip-path:path(evenodd,"${hole}${open}");
-background:radial-gradient(120% 90% at 50% 0%,#ffffff 0%,#f3f5f9 55%,#edf1f6 100%)}
-.window{position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${r}px;
-box-shadow:0 0 0 1px rgba(15,23,42,.08),0 24px 60px -12px rgba(15,23,42,.28),0 8px 18px -8px rgba(15,23,42,.18)}
-.bars{position:absolute;left:${x + 2}px;right:${x + 2}px;top:${bar.y}px;display:flex;gap:${FRAME.barGap}px}
-.bars i{flex:1;height:${FRAME.barHeight}px;border-radius:${FRAME.barHeight / 2}px;background:#cbd5e1}.bars i.done{background:#334155}
-.bars i.now{background:${time ? 'transparent' : '#334155'}}
-.cap{position:absolute;left:${x + 2}px;right:${x + 2}px;top:${y + h + 46}px;display:flex;align-items:flex-end;gap:32px}
-.left{flex:1;min-width:0}
-.step{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#64748b;margin-bottom:6px}
-.text{font-size:30px;font-weight:650;letter-spacing:-.01em;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.right{text-align:right;color:#64748b;font-size:14px;font-weight:500;line-height:1.6;white-space:nowrap}
-.time{font-variant-numeric:tabular-nums;color:#0f172a;font-weight:600}
-</style></head><body><div class="canvas"></div><div class="window"></div><div class="bars">${bars}</div>
-<div class="cap"><div class="left"><div class="step">Step ${n} of ${total}</div><div class="text">${escape(caption)}</div></div>
-<div class="right"><div>${escape(subject)}</div>${time ? `<div class="time">${time} / ${length}</div>` : ''}</div></div>
-</body></html>`;
-}
-
-/**
  * An ffmpeg FFMETADATA file with one chapter per scene, so players list the chapters.
  * @param {{start: number, end: number, caption: string}[]} chapters
  * @returns {string}
