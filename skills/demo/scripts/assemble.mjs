@@ -6,6 +6,7 @@ import {
   planEncode, sheetTime, ffmetadata, frameSize, barGeometry, PROGRESS,
 } from './lib.mjs';
 import { renderComment } from './comment.mjs';
+import { splitPoint } from './storyboard.mjs';
 
 const MB = 1024 * 1024;
 const CRF = 28;
@@ -99,16 +100,6 @@ function encodeToFit(raw, segments, out, opts, meta) {
   }
   fs.rmSync(out, { force: true });
   return `Even at ${Math.floor(plan.bitrateKbps * RETRY_FACTOR)} kbps the video is over ${opts.limitMb} MB.`;
-}
-
-function splitPoint(chapters) {
-  const first = chapters[0].start;
-  const middle = (first + chapters[chapters.length - 1].end) / 2;
-  let best = 1;
-  for (let k = 1; k < chapters.length; k += 1) {
-    if (Math.abs(chapters[k].start - middle) < Math.abs(chapters[best].start - middle)) best = k;
-  }
-  return best;
 }
 
 function contactSheet(raw, chapters, outDir) {

@@ -137,3 +137,173 @@ export function groupShots(boxes, viewport) {
     };
   });
 }
+
+const CROSS_FADE = 0.5;
+const CARD_DIP = { seconds: 0.8, join: 0.3 };
+const CAPTION_DIP = { seconds: 0.6, join: 0.25 };
+const CLOSING_CAPTION = 'Next: test it on staging';
+const CLOSING_WHY = 'The ticket comment under this video has the details.';
+
+const capitalised = (text) => text[0].toUpperCase() + text.slice(1);
+const wordsOf = (...texts) => texts.reduce((sum, text) => sum + wordCount(text || ''), 0);
+
+/**
+ * The closing card's numbered rows; a row with nothing behind it drops out.
+ * @param {object} story
+ * @returns {{title: string, detail: string}[]}
+ */
+export function closingRows(story) {
+  const rows = [];
+  const count = story.cases?.rows.length || 0;
+  if (count) {
+    rows.push({
+      title: count === 1 ? 'Set up the case' : `Set up the ${numberWord(count)} cases`,
+      detail: 'The ticket comment has one row each',
+    });
+  }
+  if (story.omitted.length) {
+    rows.push({ title: 'Test what the video skips', detail: story.omitted.map((o) => o.short || o.criterion).join(', ') });
+  }
+  if (story.regressions.length) {
+    rows.push({ title: 'Check nothing else changed', detail: story.regressions.map((r) => r.short).join(', ') });
+  }
+  return rows;
+}
+
+/**
+ * The progress band's groups: one segment per opening screen, per step, and the closing card.
+ * @param {{story: object, steps: number}} input
+ * @returns {{name: string, count: number}[]}
+ */
+export function bandGroups({ story, steps }) {
+  const opening = (story.change ? 1 : 0) + (story.cases ? casePages(story.cases.rows).length : 0);
+  return [
+    ...(opening ? [{ name: 'What changed', count: opening }] : []),
+    { name: 'Demo', count: steps },
+    { name: 'Next', count: 1 },
+  ];
+}
+
+function sceneParts(chapter, shots, viewport) {
+  const parts = [{ kind: 'footage', start: chapter.start, end: chapter.end }];
+  const joins = [];
+  let from = FULL(viewport);
+  shots.forEach((shot, k) => {
+    joins.push(k === 0 ? 0.1 : 0.3);
+    parts.push({ kind: 'move', from, to: shot.window, seconds: k === 0 ? 0.8 : 0.7, padStart: k === 0 ? 0 : 0.3, padEnd: 0.35 });
+    joins.push(0.35);
+    parts.push({ kind: 'shot', shot: k, seconds: shotSeconds(wordsOf(...shot.marks.map((m) => m.label))) + 0.65 });
+    from = shot.window;
+  });
+  if (shots.length) {
+    joins.push(0.3);
+    parts.push({ kind: 'move', from, to: FULL(viewport), seconds: 0.8, padStart: 0.3, padEnd: 0.2 });
+  }
+  return { parts, joins };
+}
+
+/**
+ * The video as an ordered list of beats, with the cross-fade before each one. Opening screens,
+ * then each step (footage, then its zoom shots), then the closing card.
+ * @param {{chapters: object[], story: object, viewport: {width: number, height: number}, steps?: number,
+ *   opening?: boolean, closing?: boolean}} input chapters as run.mjs writes them, possibly one part's
+ * @returns {{groups: {name: string, count: number}[], beats: object[], joins: number[]}}
+ */
+export function buildTimeline({ chapters, story, viewport, steps = chapters.length, opening = true, closing = true }) {
+  const groups = bandGroups({ story, steps });
+  const group = (name) => groups.findIndex((g) => g.name === name);
+  const band = (fields) => ({ caption: '', why: '', step: '', tag: null, ...fields });
+  const beats = [];
+  const joins = [];
+  const add = (join, beat) => {
+    if (beats.length) joins.push(join);
+    beats.push(beat);
+  };
+  const { change, cases } = story;
+
+  if (opening && change) {
+    const changeBand = band({ group: group('What changed'), segment: 0, caption: change.caption, why: change.why });
+    add(null, {
+      kind: 'screen', screen: 'change', showNow: false, band: changeBand, chapter: 'What changed',
+      seconds: readSeconds(wordsOf(change.caption, change.why, change.before.note)),
+    });
+    add(CROSS_FADE, {
+      kind: 'screen', screen: 'change', showNow: true, band: changeBand, seconds: readSeconds(wordsOf(change.now.chip, change.now.note)),
+    });
+  }
+  if (opening && cases) {
+    const first = change ? 1 : 0;
+    const caption = cases.rows.length === 1 ? 'One case to test' : `${capitalised(numberWord(cases.rows.length))} cases to test`;
+    casePages(cases.rows).forEach((rows, page) => {
+      const pageBand = band({ group: group('What changed'), segment: first + page, caption, why: cases.why });
+      if (page === 0 && change) {
+        add(CAPTION_DIP.join, { kind: 'screen', screen: 'blank', band: { ...pageBand, caption: '', why: '' }, seconds: CAPTION_DIP.seconds });
+      }
+      add(page === 0 ? CAPTION_DIP.join : CROSS_FADE, {
+        kind: 'screen', screen: 'cases', page, band: pageBand, ...(page === 0 && !change ? { chapter: 'What changed' } : {}),
+        seconds: readSeconds(wordsOf(caption, cases.why, ...rows.map((r) => r.note))),
+      });
+    });
+  }
+
+  chapters.forEach((chapter, i) => {
+    const row = cases?.rows.find((r) => r.name === chapter.case);
+    const stepBand = band({
+      group: group('Demo'),
+      segment: chapter.scene - 1,
+      caption: chapter.caption,
+      why: chapter.why || '',
+      step: `Step ${chapter.scene} of ${steps}`,
+      tag: row ? { letter: row.letter, name: row.name } : null,
+    });
+    if (i > 0) {
+      const held = band({ group: group('Demo'), segment: chapter.scene - 1 });
+      add(CAPTION_DIP.join, { kind: 'held', scene: chapters[i - 1].scene, band: held, seconds: CAPTION_DIP.seconds });
+    } else if (beats.length) {
+      add(CARD_DIP.join, { kind: 'screen', screen: 'blank', band: stepBand, seconds: CARD_DIP.seconds });
+    }
+    const shots = groupShots(chapter.boxes || [], viewport);
+    add(i > 0 ? CAPTION_DIP.join : CARD_DIP.join, {
+      kind: 'scene', scene: chapter.scene, band: stepBand, shots, ...sceneParts(chapter, shots, viewport),
+      chapter: `Step ${chapter.scene}: ${chapter.caption}`,
+    });
+  });
+
+  if (closing) {
+    const closingBand = band({ group: group('Next'), segment: 0, caption: CLOSING_CAPTION, why: CLOSING_WHY });
+    add(CARD_DIP.join, { kind: 'screen', screen: 'blank', band: closingBand, seconds: CARD_DIP.seconds });
+    add(CARD_DIP.join, {
+      kind: 'screen', screen: 'closing', band: closingBand, chapter: CLOSING_CAPTION,
+      seconds: readSeconds(wordsOf(CLOSING_CAPTION, CLOSING_WHY, ...closingRows(story).map((r) => r.title))),
+    });
+  }
+  return { groups, beats, joins };
+}
+
+/**
+ * Where each beat starts once every join overlaps its neighbours.
+ * @param {number[]} durations seconds, one per beat
+ * @param {number[]} joins seconds, one fewer than durations
+ * @returns {{starts: number[], total: number}}
+ */
+export function placeBeats(durations, joins) {
+  const round = (seconds) => Math.round(seconds * 1000) / 1000;
+  const starts = [0];
+  for (let i = 1; i < durations.length; i += 1) starts.push(round(starts[i - 1] + durations[i - 1] - joins[i - 1]));
+  return { starts, total: round(starts[starts.length - 1] + durations[durations.length - 1]) };
+}
+
+/**
+ * The scene that starts the second part: the boundary nearest the middle of the take.
+ * @param {{start: number, end: number}[]} chapters
+ * @returns {number} index of the first chapter of part 2
+ */
+export function splitPoint(chapters) {
+  const first = chapters[0].start;
+  const middle = (first + chapters[chapters.length - 1].end) / 2;
+  let best = 1;
+  for (let k = 1; k < chapters.length; k += 1) {
+    if (Math.abs(chapters[k].start - middle) < Math.abs(chapters[best].start - middle)) best = k;
+  }
+  return best;
+}
