@@ -58,7 +58,7 @@ export function findSync(file) {
   return Math.round((light / fps) * 100) / 100;
 }
 
-const FRAME = { pad: 40, caption: 124, radius: 14, barTop: 30, barHeight: 4, barGap: 6 };
+const FRAME = { pad: 40, caption: 160, radius: 14, barTop: 30, barHeight: 4, barGap: 6 };
 
 export const PROGRESS = { track: '0xcbd5e1', fill: '0x334155' };
 

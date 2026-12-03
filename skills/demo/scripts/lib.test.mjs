@@ -81,7 +81,7 @@ test('ffmetadata writes one chapter per scene', () => {
 });
 
 test('frameSize puts the video in a padded window above the caption', () => {
-  assert.deepEqual(frameSize({ width: 1280, height: 800 }), { width: 1360, height: 964, x: 40, y: 40 });
+  assert.deepEqual(frameSize({ width: 1280, height: 800 }), { width: 1360, height: 1000, x: 40, y: 40 });
 });
 
 test('frameHtml shows the step, caption, subject and time, escaped', () => {
