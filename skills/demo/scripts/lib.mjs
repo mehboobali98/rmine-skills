@@ -5,8 +5,6 @@ const NEEDS_VALUE = ['fill', 'select'];
 const EXPECT_KINDS = ['visible', 'hidden', 'text', 'url'];
 const FLOOR_KBPS = 150;
 
-export const REPLY_LINE = "Reply with a time and what's wrong, and I'll pick it up before QA.";
-
 /**
  * Seconds as m:ss, or h:mm:ss from an hour, rounded down.
  * @param {number} seconds
@@ -18,25 +16,6 @@ export function formatTime(seconds) {
   const m = Math.floor((total % 3600) / 60);
   const s = String(total % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
-
-/**
- * The Redmine comment body. A null start numbers the line instead of timing it.
- * @param {{subject: string, branch: string, sha: string, dirty: boolean,
- *   chapters: {start: number|null, caption: string, part?: number}[],
- *   omitted?: {criterion: string, reason: string}[]}} demo
- * @returns {string}
- */
-export function renderComment({ subject, branch, sha, dirty, chapters, omitted = [] }) {
-  const state = dirty ? `${sha} with uncommitted changes` : sha;
-  const line = (c, i) => (c.start === null ? `${i + 1}. ${c.caption}` : `${formatTime(c.start)} ${c.caption}`);
-  const parts = [...new Set(chapters.map((c) => c.part).filter(Boolean))];
-  const blocks = parts.length
-    ? parts.map((p) => [`Part ${p}`, ...chapters.filter((c) => c.part === p).map(line)].join('\n'))
-    : [chapters.map(line).join('\n')];
-  const notShown = omitted.map((o) => `Not shown: ${o.criterion} (${o.reason}).`).join('\n');
-  return [`Demo of ${subject}, recorded on ${branch} at ${state}.`, ...blocks.filter(Boolean), notShown, REPLY_LINE].filter(Boolean)
-    .join('\n\n') + '\n';
 }
 
 /**

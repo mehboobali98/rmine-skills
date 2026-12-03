@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  planEncode, renderComment, sheetTime, ffmetadata, frameSize, barGeometry, PROGRESS,
+  planEncode, sheetTime, ffmetadata, frameSize, barGeometry, PROGRESS,
 } from './lib.mjs';
+import { renderComment } from './comment.mjs';
 
 const MB = 1024 * 1024;
 const CRF = 28;
@@ -198,7 +199,12 @@ function main() {
   const omitted = fs.existsSync(omittedFile) ? JSON.parse(fs.readFileSync(omittedFile, 'utf8')) : [];
   const comment = path.join(opts.outDir, 'comment.md');
   fs.writeFileSync(comment, renderComment({
-    subject: opts.subject, branch: opts.branch, sha: opts.sha, dirty: opts.dirty, chapters, omitted,
+    subject: opts.subject,
+    branch: opts.branch,
+    sha: opts.sha,
+    dirty: opts.dirty,
+    chapters: chapters.map((c) => ({ start: c.start, title: c.caption, scene: c.scene, part: c.part })),
+    story: { omitted },
   }));
   process.stdout.write(`comment: ${comment}\n${files.map((f) => `attach: ${f}`).join('\n')}\n`);
   return 0;

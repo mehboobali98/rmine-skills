@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  formatTime, renderComment, planEncode, validateScript, sheetTime, ffmetadata, syncTimes, findSync, frameHtml, frameSize, barGeometry,
+  formatTime, planEncode, validateScript, sheetTime, ffmetadata, syncTimes, findSync, frameHtml, frameSize, barGeometry,
   storyOf, cellCaptures,
 } from './lib.mjs';
 
@@ -42,52 +42,6 @@ test('formatTime', () => {
   assert.equal(formatTime(42.9), '0:42');
   assert.equal(formatTime(90), '1:30');
   assert.equal(formatTime(3725), '1:02:05');
-});
-
-test('renderComment matches the frozen shape', () => {
-  assert.equal(
-    renderComment({
-      subject: 'Bulk edit', branch: 'feat/x', sha: 'abc1234', dirty: false,
-      chapters: [{ start: 0, caption: 'Open the list' }, { start: 42, caption: 'Edit two rows' }],
-    }),
-    'Demo of Bulk edit, recorded on feat/x at abc1234.\n\n0:00 Open the list\n0:42 Edit two rows\n\n'
-      + "Reply with a time and what's wrong, and I'll pick it up before QA.\n",
-  );
-});
-
-test('renderComment marks a dirty tree', () => {
-  assert.match(
-    renderComment({ subject: 's', branch: 'b', sha: 'abc1234', dirty: true, chapters: [] }),
-    /^Demo of s, recorded on b at abc1234 with uncommitted changes\.\n/,
-  );
-});
-
-test('renderComment names what the demo leaves out', () => {
-  const body = renderComment({
-    subject: 's', branch: 'b', sha: 'abc1234', dirty: false,
-    chapters: [{ start: 0, caption: 'One' }],
-    omitted: [{ criterion: 'Preview cards', reason: 'the search index was not running' }],
-  });
-  assert.match(body, /\n0:00 One\n\nNot shown: Preview cards \(the search index was not running\)\.\n\nReply/);
-});
-
-test('renderComment screenshots mode numbers the scenes', () => {
-  const body = renderComment({
-    subject: 's', branch: 'b', sha: 'abc1234', dirty: false,
-    chapters: [{ start: null, caption: 'First' }, { start: null, caption: 'Second' }],
-  });
-  assert.match(body, /\n\n1\. First\n2\. Second\n\n/);
-});
-
-test('renderComment splits chapters into parts', () => {
-  const body = renderComment({
-    subject: 's', branch: 'b', sha: 'abc1234', dirty: false,
-    chapters: [
-      { start: 0, caption: 'One', part: 1 }, { start: 30, caption: 'Two', part: 1 },
-      { start: 0, caption: 'Three', part: 2 },
-    ],
-  });
-  assert.match(body, /\n\nPart 1\n0:00 One\n0:30 Two\n\nPart 2\n0:00 Three\n\n/);
 });
 
 test('planEncode', () => {

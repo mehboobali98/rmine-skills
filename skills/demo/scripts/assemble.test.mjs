@@ -4,7 +4,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { renderComment } from './lib.mjs';
+import { renderComment } from './comment.mjs';
 
 const ASSEMBLE = new URL('./assemble.mjs', import.meta.url).pathname;
 const IDENTITY = ['--subject', 'Items list', '--branch', 'feat/items', '--sha', 'abc1234'];
@@ -57,7 +57,8 @@ test('video mode trims to the scenes and shifts the chapters', async () => {
   assert.ok(fs.existsSync(path.join(dir, 'sheet.png')));
   assert.equal(read(dir, 'comment.md'), renderComment({
     subject: 'Items list', branch: 'feat/items', sha: 'abc1234', dirty: false,
-    chapters: [{ start: 0, caption: 'Open the list' }, { start: 4.5, caption: 'Edit two rows' }],
+    chapters: [{ start: 0, title: 'Open the list', scene: 1 }, { start: 4.5, title: 'Edit two rows', scene: 2 }],
+    story: { omitted: [] },
   }));
   assert.match(r.stdout, new RegExp(`^attach: ${mp4}$`, 'm'));
   assert.match(r.stdout, /^comment: .*comment\.md$/m);
@@ -136,7 +137,7 @@ test('the comment lists what the demo leaves out', async () => {
   fs.writeFileSync(path.join(dir, 'omitted.json'), JSON.stringify([{ criterion: 'Preview cards', reason: 'no search index' }]));
   const r = await assemble(dir, ['--limit-mb', '5']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(read(dir, 'comment.md'), /\n\nNot shown: Preview cards \(no search index\)\.\n\n/);
+  assert.match(read(dir, 'comment.md'), /\n\nh3\. Test by hand \(not in the video\)\n\n\* Preview cards \(no search index\)\n\n/);
 });
 
 test('a dirty tree is named in the comment', async () => {
