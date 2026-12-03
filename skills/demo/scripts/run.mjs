@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import {
-  validateScript, syncTimes, findSync, isPasswordVisible, formatTime, frameHtml, frameSize,
+  validateScript, syncTimes, findSync, isPasswordVisible, storyOf, cellCaptures,
 } from './lib.mjs';
 
 const TIMEOUT_MS = 5000;
@@ -13,7 +13,8 @@ const WARM_UP_PAGE = '<body style="margin:0;height:100vh;background:#000">'
   + '<i id="tick" style="position:fixed;left:0;top:0;width:1px;height:1px"></i>'
   + '<script>let n = 0; (function repaint() { tick.style.background = n++ % 2 ? "#010101" : "#020202";'
   + ' requestAnimationFrame(repaint); })();</script>';
-const OUTPUTS =/^(raw\.webm|chapters\.json|omitted\.json|frame-\d+\.png|scene-\d+\.png|failure\.(png|aria\.txt)|look\.(png|aria\.txt))$/;
+const OUTPUTS = /^(raw\.webm|chapters\.json|story\.json|still-\d+\.png|cell-[\w-]+\.png|scene-\d+\.png|failure\.(png|aria\.txt)|look\.(png|aria\.txt))$/;
+const HIDE_POINTER = '[data-demo-cursor],[data-demo-halo],[data-demo-ripple]{display:none!important}';
 
 class SceneFailure extends Error {
   constructor(code, message) {
@@ -124,9 +125,11 @@ async function runScene(page, scene, ctx, stopAfter) {
     await settle(page);
   }
   await guardSignedIn(page);
+  await cropCells(page, ctx);
   ctx.ready();
   if (filmed) await page.waitForTimeout(PACE.lead);
   const steps = stopAfter === undefined ? scene.steps || [] : (scene.steps || []).slice(0, stopAfter);
+  if (filmed && steps.length) await setHalo(page, ctx.state, true);
   for (const [i, step] of steps.entries()) {
     try {
       await runStep(page, step, ctx);
@@ -145,7 +148,46 @@ async function runScene(page, scene, ctx, stopAfter) {
       throw new SceneFailure(1, `check ${describe(item)} did not pass`);
     }
   }
-  if (filmed) await page.waitForTimeout(PACE.hold);
+  if (filmed) {
+    await setHalo(page, ctx.state, false);
+    await page.waitForTimeout(PACE.hold);
+  }
+}
+
+async function boxOf(page, locator, what, viewport) {
+  let box;
+  try {
+    box = await locate(page, locator).first().boundingBox({ timeout: TIMEOUT_MS });
+  } catch {
+    throw new SceneFailure(1, `${what} was not found on the page`);
+  }
+  const inside = box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
+  if (!inside) throw new SceneFailure(1, `${what} is off screen, so it can't be cropped`);
+  return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) };
+}
+
+// Runs before the scene's ready mark, in time assemble cuts out, so the crops never show in the video.
+async function cropCells(page, { cells, outDir, viewport }) {
+  for (const cell of cells) {
+    const clip = await boxOf(page, cell.locator, cell.what, viewport);
+    await page.screenshot({ path: path.join(outDir, cell.file), clip, style: HIDE_POINTER });
+  }
+}
+
+// Runs after the scene's end mark, also in time assemble cuts out.
+async function captureEnd(page, scene, n, { outDir, viewport }) {
+  const still = `still-${String(n).padStart(2, '0')}.png`;
+  await page.screenshot({ path: path.join(outDir, still), style: HIDE_POINTER });
+  const boxes = [];
+  for (const item of scene.expect.filter((check) => check.label)) {
+    boxes.push({ label: item.label, ...await boxOf(page, item.visible, `the box for label "${item.label}"`, viewport) });
+  }
+  return { still, boxes };
+}
+
+async function setHalo(page, state, shown) {
+  state.haloHidden = !shown;
+  await page.evaluate((show) => (show ? window.__demo.showHalo() : window.__demo.hideHalo()), shown);
 }
 
 async function snapshot(page, outDir, name) {
@@ -187,7 +229,7 @@ async function main() {
 
   const filmed = args.mode === 'record';
   const videoDir = path.join(args.outDir, '.video');
-  const state = { pointer: null, pointerHidden: args.mode === 'screenshots', hide: script.hide || [] };
+  const state = { pointer: null, pointerHidden: args.mode === 'screenshots', haloHidden: false, hide: script.hide || [] };
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: script.viewport,
@@ -209,18 +251,23 @@ async function main() {
 
   const scenes = [...script.scenes.entries()].slice(firstScene(script, args.scene), args.scene || script.scenes.length);
   const marks = [];
+  const capturing = args.mode !== 'screenshots';
+  const cellPlan = cellCaptures(script);
+  const captures = [];
   let failed = null;
   for (const [i, scene] of scenes) {
     const n = i + 1;
     const last = n === scenes[scenes.length - 1][0] + 1;
     const stopAfter = last ? args.steps : undefined;
     const ready = () => marks.push(Date.now());
+    const where = { outDir: args.outDir, viewport: script.viewport };
     try {
-      await runScene(page, scene, { base, filmed, state, ready }, stopAfter);
+      await runScene(page, scene, { base, filmed, state, ready, ...where, cells: capturing ? cellPlan.get(i) || [] : [] }, stopAfter);
       marks.push(Date.now());
       if (stopAfter !== undefined) {
         process.stdout.write(`STOPPED ${n} ${scene.caption} after step ${args.steps}\n`);
       } else {
+        if (capturing) captures[i] = await captureEnd(page, scene, n, where);
         if (args.mode === 'screenshots') {
           await page.evaluate(() => window.__demo.hidePointer());
           await page.screenshot({ path: path.join(args.outDir, `scene-${String(n).padStart(2, '0')}.png`) });
@@ -251,7 +298,7 @@ async function main() {
       fs.renameSync(await video.path(), raw);
       try {
         const times = syncTimes({ marks, syncWallMs, syncVideoSec: findSync(raw) });
-        await renderFrames(browser, args.outDir, script, writeChapters(args.outDir, script, times));
+        writeChapters(args.outDir, script, times, captures);
       } catch (err) {
         fs.rmSync(raw, { force: true });
         failed = new SceneFailure(1, err.message);
@@ -261,21 +308,10 @@ async function main() {
     fs.rmSync(videoDir, { recursive: true, force: true });
     if (!failed) process.stdout.write(`video: ${raw}\n`);
   } else if (!failed && args.mode === 'screenshots') {
-    await renderFrames(browser, args.outDir, script, writeChapters(args.outDir, script, null));
+    writeChapters(args.outDir, script, null, captures);
   }
   await browser.close();
   return failed ? failed.code : 0;
-}
-
-function elapsedSeconds(marks) {
-  let ms = 0;
-  for (let i = 0; i + 1 < marks.length - 1; i += 2) ms += marks[i + 1] - marks[i];
-  return ms / 1000;
-}
-
-function sceneTag(n, total, seconds) {
-  const count = `${n}/${total}`;
-  return seconds === null ? count : `${count} · ${formatTime(Math.round(seconds * 100) / 100)}`;
 }
 
 function firstScene(script, scene) {
@@ -285,36 +321,21 @@ function firstScene(script, scene) {
   return first;
 }
 
-async function renderFrames(browser, outDir, script, chapters) {
-  const { width, height } = frameSize(script.viewport);
-  const last = chapters[chapters.length - 1];
-  const length = last.end === null ? null : formatTime(chapters.reduce((sum, c) => sum + c.end - c.start, 0));
-  const page = await browser.newPage({ viewport: { width, height } });
-  for (const chapter of chapters) {
-    await page.setContent(frameHtml({
-      n: chapter.scene, total: chapters.length, time: chapter.time, length, caption: chapter.caption,
-      subject: script.subject, viewport: script.viewport,
-    }));
-    await page.screenshot({ path: path.join(outDir, chapter.frame), omitBackground: true });
-  }
-  await page.close();
-}
-
-function writeChapters(outDir, script, times) {
-  const elapsed = (i) => elapsedSeconds(times.slice(0, i * 2 + 1).map((t) => t * 1000));
+function writeChapters(outDir, script, times, captures) {
   const chapters = script.scenes.map((scene, i) => ({
     scene: i + 1,
     caption: scene.caption,
-    tag: sceneTag(i + 1, script.scenes.length, times ? elapsed(i) : null),
-    time: times ? formatTime(Math.round(elapsed(i) * 100) / 100) : null,
-    frame: `frame-${String(i + 1).padStart(2, '0')}.png`,
+    why: scene.why || '',
+    case: scene.case || null,
     criterion: scene.criterion || '',
     start: times ? times[i * 2] : null,
     end: times ? times[i * 2 + 1] : null,
     expect: scene.expect,
+    still: captures[i]?.still || null,
+    boxes: captures[i]?.boxes || [],
   }));
   fs.writeFileSync(path.join(outDir, 'chapters.json'), `${JSON.stringify(chapters, null, 2)}\n`);
-  if (script.omitted?.length) fs.writeFileSync(path.join(outDir, 'omitted.json'), `${JSON.stringify(script.omitted, null, 2)}\n`);
+  fs.writeFileSync(path.join(outDir, 'story.json'), `${JSON.stringify(storyOf(script), null, 2)}\n`);
   return chapters;
 }
 

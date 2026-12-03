@@ -4,6 +4,24 @@ Rubric changes move every estimate the team produces, so they are called out
 here explicitly. Anchor changes should link the `/calibrate` evidence behind
 them.
 
+## 0.14.0
+
+### Changed
+
+- **`/demo` makes a video QA can test from, not plain footage.** QA said the
+  video couldn't replace a live demo yet, because a demo builds context first.
+  The video now opens on what changed (Before and Now, cropped from the real
+  app) and the cases to set up, lettered A, B, C; zooms in after each step
+  with yellow boxes on the elements its labelled checks name; draws a halo
+  and a click ring around the pointer; and closes on what to test next. The
+  comment, now `comment.txt` in Textile or Markdown (`text_format` in
+  settings.json), adds a staging table, a test-by-hand list and a regression
+  list. A repo can set its own `theme`; the plugin ships only a neutral one.
+  New optional scene-script fields: `context`, `change`, `cases`,
+  `regressions`, `omitted[].how` and `short`, each scene's `why` and `case`,
+  and a check's `label`. Assembly needs the `story.json` that recording now
+  writes, so record again after updating.
+
 ## 0.13.2
 
 ### Fixed

@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { startFixture, sessionWithCookie, VALID_COOKIE } from './fixture-app.mjs';
-import { formatTime, barGeometry } from './lib.mjs';
+import { storyOf } from './lib.mjs';
+import { chromium } from 'playwright';
 
 const RUN = new URL('./run.mjs', import.meta.url).pathname;
 
@@ -141,44 +142,6 @@ test('rehearsing a continued scene runs the scenes it depends on first', async (
   assert.match(r.stdout, /^PASS 2 Then open a new item$/m);
 });
 
-test('record numbers each caption and shows its chapter time', async () => {
-  const r = await run('record', CONTINUED);
-  assert.equal(r.status, 0, r.stderr);
-  const chapters = JSON.parse(fs.readFileSync(path.join(r.out, 'chapters.json'), 'utf8'));
-  assert.deepEqual(chapters.map((c) => c.tag), ['1/2 · 0:00', `2/2 · ${formatTime(chapters[1].start - chapters[0].start)}`]);
-});
-
-function pngSize(file) {
-  const buf = fs.readFileSync(file);
-  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
-}
-
-test('record renders a caption frame per scene around the viewport', async () => {
-  const r = await run('record', CONTINUED);
-  assert.equal(r.status, 0, r.stderr);
-  const chapters = JSON.parse(fs.readFileSync(path.join(r.out, 'chapters.json'), 'utf8'));
-  assert.deepEqual(chapters.map((c) => c.frame), ['frame-01.png', 'frame-02.png']);
-  assert.deepEqual(pngSize(path.join(r.out, 'frame-01.png')), [1360, 964]);
-});
-
-test('the current step fills its progress segment as the scene plays', async () => {
-  const r = await run('record', CONTINUED);
-  assert.equal(r.status, 0, r.stderr);
-  const done = await new Promise((resolve) => {
-    execFile(process.execPath, [new URL('./assemble.mjs', import.meta.url).pathname, r.out, '--subject', 's', '--branch', 'b',
-      '--sha', 'abc1234', '--limit-mb', '5'], (err, stdout, stderr) => resolve({ status: err ? err.code : 0, stderr }));
-  });
-  assert.equal(done.status, 0, done.stderr);
-  const [first] = JSON.parse(fs.readFileSync(path.join(r.out, 'demo-chapters.json'), 'utf8'));
-  const bar = barGeometry(SCRIPT.viewport, 2, 1);
-  const sample = (t) => [...execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', path.join(r.out, 'demo.mp4'), '-frames:v', '1',
-    '-vf', `crop=4:2:${bar.x + Math.round(bar.width * 0.6)}:${bar.y},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])];
-  const early = sample(first.start + 0.2);
-  const late = sample(first.end - 0.2);
-  assert.ok(early[0] > 180, `60% along, early should still be grey: ${early}`);
-  assert.ok(late.every((c) => c < 110), `60% along, late should be filled slate: ${late}`);
-});
-
 test('a filmed click shows the cursor', async () => {
   const marked = {
     ...SCRIPT,
@@ -191,20 +154,6 @@ test('a filmed click shows the cursor', async () => {
   };
   const r = await run('record', marked);
   assert.equal(r.status, 0, r.stderr);
-});
-
-test('screenshots number each caption', async () => {
-  const r = await run('screenshots', { ...CONTINUED, mode: 'screenshots' });
-  assert.equal(r.status, 0, r.stderr);
-  const chapters = JSON.parse(fs.readFileSync(path.join(r.out, 'chapters.json'), 'utf8'));
-  assert.deepEqual(chapters.map((c) => c.tag), ['1/2', '2/2']);
-});
-
-test('record passes the omitted criteria on to assembly', async () => {
-  const omitted = [{ criterion: 'Bulk delete', reason: 'not built yet' }];
-  const r = await run('record', { ...SCRIPT, omitted });
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(r.out, 'omitted.json'), 'utf8')), omitted);
 });
 
 test('screenshots writes one image per scene', async () => {
@@ -324,4 +273,118 @@ test('an invalid script exits 2 before opening a browser', async () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /no scenes/);
   assert.deepEqual(fs.readdirSync(r.out), []);
+});
+
+test('a filmed scene shows the halo while it runs and hides it once its checks pass', async () => {
+  const r = await run('record', {
+    ...SCRIPT,
+    scenes: [
+      {
+        caption: 'Click',
+        start: '/items',
+        steps: [{ click: { role: 'button', name: 'Hide closed' } }],
+        expect: [{ visible: { css: '[data-demo-halo]' } }],
+      },
+      { caption: 'Hold', expect: [{ hidden: { css: '[data-demo-halo]' } }] },
+    ],
+  });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('a click draws a 4px yellow ring that starts at 18px radius', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript({ path: new URL('./overlay.js', import.meta.url).pathname });
+    await page.goto('data:text/html,<body style="height:400px"></body>');
+    const ring = await page.evaluate(() => {
+      document.dispatchEvent(new MouseEvent('mousedown', { clientX: 100, clientY: 120, bubbles: true }));
+      const el = document.querySelector('[data-demo-ripple]');
+      const style = getComputedStyle(el);
+      return {
+        width: style.width, border: style.borderTopWidth, colour: style.borderTopColor, start: el.style.transform,
+        left: el.style.left, top: el.style.top,
+      };
+    });
+    assert.deepEqual(ring, { width: '72px', border: '4px', colour: 'rgb(248, 180, 55)', start: 'scale(0.5)', left: '64px', top: '84px' });
+  } finally {
+    await browser.close();
+  }
+});
+
+function pngSize(file) {
+  const buf = fs.readFileSync(file);
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+const OWNERS = {
+  ...SCRIPT,
+  scenes: [{
+    caption: 'Owner is suggested',
+    start: '/owners',
+    expect: [
+      { visible: { role: 'combobox' }, label: 'Owner' },
+      { visible: { css: '#row-sam select' }, label: 'No suggestion' },
+      { text: 'Suggested' },
+    ],
+  }],
+};
+
+const OWNER_QA = {
+  ...OWNERS,
+  context: { where: ['Owners'], input: 'Requested by', result: 'Owner' },
+  change: {
+    caption: 'Owner now suggests a match',
+    why: 'For items with no owner yet.',
+    before: { input: 'sam-lee', cell: { css: '#row-sam select' }, note: 'Nobody offered' },
+    now: { input: 'jane.doe', cell: { css: '#row-jane select' }, note: 'Not saved yet', chip: 'Suggested' },
+  },
+  cases: {
+    why: 'Names are matched loosely.',
+    rows: [{ name: 'One match', input: 'jane.doe', cell: { css: '#row-jane select' }, note: 'Pre-selected', setup: 'Jane Doe', expect: 'Jane Doe' }],
+  },
+  omitted: [{ criterion: 'Saving', reason: 'nothing is saved', how: 'pick an owner and Save', short: 'saving' }],
+  scenes: [{ ...OWNERS.scenes[0], case: 'One match', why: 'The `jane.doe` row is suggested.' }],
+};
+
+test('record captures a still and each labelled box after its scene', async () => {
+  const r = await run('record', OWNERS);
+  assert.equal(r.status, 0, r.stderr);
+  const [chapter] = JSON.parse(fs.readFileSync(path.join(r.out, 'chapters.json'), 'utf8'));
+  assert.equal(chapter.still, 'still-01.png');
+  assert.deepEqual(pngSize(path.join(r.out, 'still-01.png')), [1280, 800]);
+  assert.deepEqual(chapter.boxes.map((b) => [b.label, b.width, b.height]), [['Owner', 220, 34], ['No suggestion', 220, 34]]);
+  assert.ok(chapter.boxes[0].y < chapter.boxes[1].y, 'the first combobox is the one the check saw');
+  assert.deepEqual(Object.keys(chapter).filter((k) => ['tag', 'time', 'frame'].includes(k)), []);
+});
+
+test('record crops each cell before the scene that first shows it', async () => {
+  const r = await run('record', OWNER_QA);
+  assert.equal(r.status, 0, r.stderr);
+  for (const name of ['cell-before.png', 'cell-now.png', 'cell-case-1.png']) {
+    assert.deepEqual(pngSize(path.join(r.out, name)), [220, 34], name);
+  }
+});
+
+test('a cell off screen fails the rehearsal and names it', async () => {
+  const far = structuredClone(OWNER_QA);
+  far.cases.rows[0].cell = { css: '#far' };
+  const r = await run('rehearse', far);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /cases row "One match" cell is off screen, so it can't be cropped/);
+});
+
+test('a cell that is not on the page fails the rehearsal and names it', async () => {
+  const missing = structuredClone(OWNER_QA);
+  missing.change.before.cell = { css: '#nowhere' };
+  const r = await run('rehearse', missing);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /change\.before cell was not found on the page/);
+});
+
+test('record writes the story for assembly', async () => {
+  const r = await run('record', OWNER_QA);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(r.out, 'story.json'), 'utf8')), storyOf(OWNER_QA));
+  assert.ok(!exists(r.out, 'omitted.json'));
 });
