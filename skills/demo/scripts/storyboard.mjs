@@ -203,6 +203,23 @@ function sceneParts(chapter, shots, viewport) {
 }
 
 /**
+ * A step's caption band: its number, caption, why line and case tag.
+ * @param {{chapter: object, story: object, steps: number, group: number}} input
+ * @returns {object}
+ */
+export function stepBand({ chapter, story, steps, group }) {
+  const row = story.cases?.rows.find((r) => r.name === chapter.case);
+  return {
+    group,
+    segment: chapter.scene - 1,
+    caption: chapter.caption,
+    why: chapter.why || '',
+    step: `Step ${chapter.scene} of ${steps}`,
+    tag: row ? { letter: row.letter, name: row.name } : null,
+  };
+}
+
+/**
  * The video as an ordered list of beats, with the cross-fade before each one. Opening screens,
  * then each step (footage, then its zoom shots), then the closing card.
  * @param {{chapters: object[], story: object, viewport: {width: number, height: number}, steps?: number,
@@ -247,24 +264,16 @@ export function buildTimeline({ chapters, story, viewport, steps = chapters.leng
   }
 
   chapters.forEach((chapter, i) => {
-    const row = cases?.rows.find((r) => r.name === chapter.case);
-    const stepBand = band({
-      group: group('Demo'),
-      segment: chapter.scene - 1,
-      caption: chapter.caption,
-      why: chapter.why || '',
-      step: `Step ${chapter.scene} of ${steps}`,
-      tag: row ? { letter: row.letter, name: row.name } : null,
-    });
+    const sceneBand = stepBand({ chapter, story, steps, group: group('Demo') });
     if (i > 0) {
       const held = band({ group: group('Demo'), segment: chapter.scene - 1 });
       add(CAPTION_DIP.join, { kind: 'held', scene: chapters[i - 1].scene, band: held, seconds: CAPTION_DIP.seconds });
     } else if (beats.length) {
-      add(CARD_DIP.join, { kind: 'screen', screen: 'blank', band: stepBand, seconds: CARD_DIP.seconds });
+      add(CARD_DIP.join, { kind: 'screen', screen: 'blank', band: sceneBand, seconds: CARD_DIP.seconds });
     }
     const shots = groupShots(chapter.boxes || [], viewport);
     add(i > 0 ? CAPTION_DIP.join : CARD_DIP.join, {
-      kind: 'scene', scene: chapter.scene, band: stepBand, shots, ...sceneParts(chapter, shots, viewport),
+      kind: 'scene', scene: chapter.scene, band: sceneBand, shots, ...sceneParts(chapter, shots, viewport),
       chapter: `Step ${chapter.scene}: ${chapter.caption}`,
     });
   });

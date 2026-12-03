@@ -58,9 +58,7 @@ export function findSync(file) {
   return Math.round((light / fps) * 100) / 100;
 }
 
-const FRAME = { pad: 40, caption: 160, radius: 14, barTop: 30, barHeight: 4, barGap: 6 };
-
-export const PROGRESS = { track: '0xcbd5e1', fill: '0x334155' };
+const FRAME = { pad: 40, caption: 160 };
 
 /**
  * The finished frame's size, and where the video sits inside it.
@@ -69,25 +67,6 @@ export const PROGRESS = { track: '0xcbd5e1', fill: '0x334155' };
  */
 export function frameSize({ width, height }) {
   return { width: width + FRAME.pad * 2, height: height + FRAME.pad + FRAME.caption, x: FRAME.pad, y: FRAME.pad };
-}
-
-/**
- * Where step n's segment of the progress bar sits in the frame.
- * @param {{width: number, height: number}} viewport
- * @param {number} total
- * @param {number} n
- * @returns {{x: number, y: number, width: number, height: number}}
- */
-export function barGeometry(viewport, total, n) {
-  const { x, y } = frameSize(viewport);
-  const left = x + 2;
-  const segment = (viewport.width - 4 - FRAME.barGap * (total - 1)) / total;
-  return {
-    x: Math.round(left + (segment + FRAME.barGap) * (n - 1)),
-    y: y + viewport.height + FRAME.barTop,
-    width: Math.round(segment),
-    height: FRAME.barHeight,
-  };
 }
 
 /**
@@ -101,15 +80,6 @@ export function ffmetadata(chapters) {
     '[CHAPTER]', 'TIMEBASE=1/1000', `START=${Math.round(c.start * 1000)}`, `END=${Math.round(c.end * 1000)}`, `title=${escape(c.caption)}`,
   ].join('\n'));
   return `;FFMETADATA1\n\n${blocks.join('\n\n')}\n`;
-}
-
-/**
- * The frame for a scene's contact-sheet image: inside the closing hold, after its check passed.
- * @param {{start: number, end: number}} chapter
- * @returns {number}
- */
-export function sheetTime({ start, end }) {
-  return Math.max((start + end) / 2, end - 0.75);
 }
 
 function locatorError(loc) {

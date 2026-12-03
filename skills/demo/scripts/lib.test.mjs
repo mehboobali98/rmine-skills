@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  formatTime, planEncode, validateScript, sheetTime, ffmetadata, syncTimes, findSync, frameSize, barGeometry,
+  formatTime, planEncode, validateScript, ffmetadata, syncTimes, findSync, frameSize,
   storyOf, cellCaptures,
 } from './lib.mjs';
 
@@ -82,16 +82,6 @@ test('ffmetadata writes one chapter per scene', () => {
 
 test('frameSize puts the video in a padded window above the caption', () => {
   assert.deepEqual(frameSize({ width: 1280, height: 800 }), { width: 1360, height: 1000, x: 40, y: 40 });
-});
-
-test('barGeometry places each step segment under the window', () => {
-  assert.deepEqual(barGeometry({ width: 1280, height: 800 }, 5, 1), { x: 42, y: 870, width: 250, height: 4 });
-  assert.deepEqual(barGeometry({ width: 1280, height: 800 }, 5, 2), { x: 298, y: 870, width: 250, height: 4 });
-});
-
-test('sheetTime shows the end of a scene, where its check passed', () => {
-  assert.equal(sheetTime({ start: 10, end: 30 }), 29.25);
-  assert.equal(sheetTime({ start: 10, end: 10.5 }), 10.25);
 });
 
 test('validateScript accepts the documented sample', () => {
