@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   formatTime, renderComment, planEncode, validateScript, sheetTime, ffmetadata, syncTimes, findSync, frameHtml, frameSize, barGeometry,
+  storyOf, cellCaptures,
 } from './lib.mjs';
 
 const MB = 1024 * 1024;
@@ -201,4 +202,119 @@ test('validateScript names each problem', () => {
     assert.equal(errors.length, 1, `${pattern}: ${errors.join('; ')}`);
     assert.match(errors[0], pattern);
   }
+});
+
+const QA_SCRIPT = {
+  issue: 7,
+  subject: 'Owner suggestions',
+  mode: 'video',
+  viewport: { width: 1280, height: 800 },
+  context: { where: ['Items', 'Open'], input: 'Requested by', result: 'Owner' },
+  change: {
+    caption: 'Owner now suggests a match',
+    why: 'For items with no owner yet.',
+    before: { input: 'jane.doe', cell: { css: '#row-sam select' }, note: 'Nobody offered' },
+    now: { input: 'jane.doe', cell: { css: '#row-jane select' }, note: 'Not saved until you confirm', chip: 'Suggested' },
+  },
+  cases: {
+    why: 'Names are matched with dots and dashes removed.',
+    tip: 'Suggestions load a moment after the page opens.',
+    rows: [
+      { name: 'One match', input: 'jane.doe', cell: { css: '#row-jane select' }, note: 'Pre-selected', setup: 'A user named Jane Doe', expect: 'Jane Doe, pre-selected' },
+      { name: 'Two matches', input: 'sam-lee', cell: { css: '#row-sam select' }, note: 'Both listed', setup: 'Sam Lee and Sam Leeds', expect: 'Both under Suggested' },
+      { name: 'No match', input: 'zed', cell: { css: '#row-ann select' }, note: 'As before', setup: 'Nothing', expect: 'Select user' },
+    ],
+  },
+  regressions: [
+    { short: 'closed items', text: 'Closed items still show no suggestion.' },
+    { short: 'bulk edit', text: 'Bulk edit still saves owners.' },
+  ],
+  omitted: [{ criterion: 'Saving', reason: 'the demo saves nothing', how: 'pick a user and Save. The row keeps the owner.', short: 'saving an owner' }],
+  scenes: [
+    {
+      caption: 'One match is pre-selected',
+      why: '`jane.doe` finds Jane Doe.',
+      case: 'One match',
+      start: '/owners',
+      expect: [{ visible: { css: '#row-jane select' }, label: 'Suggested owner' }, { text: 'Jane Doe' }],
+    },
+    { caption: 'Suggestions come first', case: 'One match', steps: [{ click: { css: '#row-jane select' } }], expect: [{ text: 'Suggested' }] },
+    { caption: 'Two matches, none picked', case: 'Two matches', expect: [{ text: 'Sam Lee' }] },
+    { caption: 'The help text explains it', expect: [{ text: 'Owner' }] },
+  ],
+};
+
+test('validateScript accepts a script with every QA field', () => {
+  assert.deepEqual(validateScript(QA_SCRIPT), []);
+});
+
+test('validateScript names each QA field problem', () => {
+  const broken = structuredClone(QA_SCRIPT);
+  delete broken.context;
+  broken.change.now.chip = '';
+  broken.cases.rows[1].name = 'One match';
+  broken.scenes[2].case = 'One match';
+  broken.cases.rows[2].note = 'far more than four words';
+  broken.regressions[0].text = '';
+  delete broken.omitted[0].short;
+  broken.scenes[3].case = 'Nobody';
+  broken.scenes[0].expect.push({ text: 'x', label: 'Here' });
+  assert.deepEqual(validateScript(broken), [
+    'context is required with change or cases',
+    'change.now needs a chip',
+    'cases row 2: name is used twice',
+    'cases row 3: note is 4 words or fewer',
+    'regressions 1: short and text are both required',
+    'omitted 1: how and short go together',
+    'scene 1 expect 3: label goes on a visible check',
+    'scene 4: case "Nobody" is not a cases row',
+  ]);
+});
+
+test('validateScript checks the cells as locators and the field shapes', () => {
+  const broken = structuredClone(QA_SCRIPT);
+  broken.change.before.cell = { css: '#a', text: 'b' };
+  broken.cases.rows[0].cell = { role: 'cell', label: 'x' };
+  broken.context.where = 'Items';
+  assert.deepEqual(validateScript(broken), [
+    'context needs where (a list of strings), input and result',
+    'change.before cell: locator must use exactly one of role, label, text, placeholder, testId, css',
+    'cases row "One match" cell: locator must use exactly one of role, label, text, placeholder, testId, css',
+  ]);
+});
+
+test('storyOf letters the cases and lists the scenes that show them', () => {
+  const story = storyOf(QA_SCRIPT);
+  assert.deepEqual(story.cases.rows.map((r) => [r.letter, r.scenes, r.cell]),
+    [['A', [1, 2], 'cell-case-1.png'], ['B', [3], 'cell-case-2.png'], ['C', [], 'cell-case-3.png']]);
+  assert.deepEqual(story.uncased, [4]);
+  assert.equal(story.change.before.cell, 'cell-before.png');
+  assert.equal(story.cases.tip, 'Suggestions load a moment after the page opens.');
+  assert.deepEqual(story.regressions, QA_SCRIPT.regressions);
+  assert.deepEqual(story.omitted, QA_SCRIPT.omitted);
+});
+
+test('storyOf leaves out what the script leaves out', () => {
+  const story = storyOf(SCRIPT);
+  assert.deepEqual(
+    [story.context, story.change, story.cases, story.uncased, story.regressions, story.omitted],
+    [null, null, null, [], [], []],
+  );
+  assert.deepEqual([story.issue, story.subject, story.viewport], [123, 'Ticket subject', { width: 1280, height: 800 }]);
+});
+
+test('cellCaptures crops each cell before the first scene that shows it', () => {
+  const plan = cellCaptures(QA_SCRIPT);
+  assert.deepEqual([...plan.keys()], [0, 2]);
+  assert.deepEqual(plan.get(0).map((c) => c.file), ['cell-before.png', 'cell-now.png', 'cell-case-1.png', 'cell-case-3.png']);
+  assert.deepEqual(plan.get(2).map((c) => c.what), ['cases row "Two matches" cell']);
+  assert.deepEqual(plan.get(2)[0].locator, { css: '#row-sam select' });
+});
+
+test('a cases row without a cell has no crop', () => {
+  const script = structuredClone(QA_SCRIPT);
+  delete script.cases.rows[2].cell;
+  assert.deepEqual(validateScript(script), []);
+  assert.equal(storyOf(script).cases.rows[2].cell, null);
+  assert.ok(!cellCaptures(script).get(0).some((c) => c.file === 'cell-case-3.png'));
 });
