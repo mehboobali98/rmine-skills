@@ -23,8 +23,9 @@ doubled is noise being counted as signal.
 purpose, each worth its own step:
 
 1. **A voice-over cut.** A separate skill that takes `demo.mp4` and
-   `demo-chapters.json` and adds narration. Plain footage is enough for PM and
-   QA; a narrated cut is for people who weren't in the conversation.
+   `demo-chapters.json` and adds narration. The video already carries its own
+   context (what changed, the cases, zoom marks, what to test next), which is
+   what QA needs; a narrated cut is for people who weren't in the conversation.
 2. **Recording against staging.** Local only for now, because every developer
    signs in with their own local account. Staging needs a shared way to sign
    in that keeps passwords out of the skill.

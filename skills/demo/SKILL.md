@@ -1,14 +1,19 @@
 ---
 name: demo
-description: Record a finished feature in the developer's locally running app, one scene per acceptance criterion, and post the video or screenshots with a chapter list as one Redmine comment after approval. Use when the user asks to demo a ticket, record a walkthrough for PM or QA, or replace a demo meeting with a video on the ticket.
+description: Record a finished feature in the developer's locally running app as a QA-ready video (what changed, the cases to test, one scene per acceptance criterion with zoom marks, what to test next) and post it with a staging table as one Redmine comment after approval. Use when the user asks to demo a ticket, record a walkthrough for QA or PM, or replace a demo meeting with a video on the ticket.
 ---
 
 # Demo
 
 A finished feature waits for a demo meeting before QA gets it. This skill
-replaces the meeting: drive the developer's local app through the ticket's
-acceptance criteria, film one take, and post it with a chapter list so PM and
-QA can reply against a time ("at 1:30 the empty state is wrong").
+replaces the meeting for the QA engineer at Ready for QA, who watches once
+before testing and pauses and scrubs while testing. The video builds the
+context a live demo would: it opens on what changed and the cases to set up,
+films each acceptance criterion in the developer's local app with zoom marks
+on where to look, and closes on what to test next. The comment carries the
+reference: chapter times, a staging table, a test-by-hand list and a
+regression list, so QA can reply against a time ("at 1:30 the empty state is
+wrong").
 
 The take is real footage of the real app, and every scene ends on a check. A
 failed check stops the run and deletes the video, so a demo only ever shows a
@@ -53,13 +58,18 @@ printed URL; ask the developer to start it, and stop.
 
 ## 1. Sign in (once per machine and app)
 
-1. Ask for the app's local URL, and for Redmine's maximum attachment size
-   (Administration, Settings, Files; 5 MB if they don't know).
+1. Ask for the app's local URL, Redmine's maximum attachment size
+   (Administration, Settings, Files; 5 MB if they don't know), and Redmine's
+   text formatting (Administration, Settings, General; Textile if they don't
+   know).
 2. Run `node "$S/session.mjs" signin "$STATE" <url>` in the background. A
    browser window opens; the developer signs in there.
 3. Ask with AskUserQuestion whether they are signed in. On yes, `touch
    "$STATE/.signed-in"`.
-4. Set `max_attachment_mb` in `$STATE/settings.json`.
+4. Set `max_attachment_mb` and `text_format` (`textile` or `markdown`) in
+   `$STATE/settings.json`. A repo can add a `theme` there for its own colours
+   and font (keys in `references/scene-script.md`); without one the video
+   uses the plugin's neutral theme.
 
 Done when `session.mjs check` exits 0. (Exit 4 from `signin`: a password field
 is still showing. Exit 6: the window closed or 15 minutes passed.)
@@ -75,12 +85,18 @@ proves it. With no acceptance criteria, draft from the description and say so.
 Propose **video** when any scene has a flow worth watching, **screenshots**
 when every scene ends in one static state.
 
-Read `references/scene-script.md` before writing `$OUT/scenes.json`: the
-format, and what makes a take worth the watchers' time.
+Then draft the QA context from the ticket and the code that changed: what
+changed (Before and Now), the cases QA must set up, how to test by hand what
+the take can't show, and what else to re-check. Tie each scene to its case,
+give it a `why` line, and put a `label` on each check that marks where to look.
 
-Done when the developer has approved the scene list, in order and with each
-scene's reason for its place, and the format with AskUserQuestion, and any
-criterion that can't be filmed is in `omitted` with its reason.
+Read `references/scene-script.md` before writing `$OUT/scenes.json`: the
+format, the QA fields, and what makes a take worth the watchers' time.
+
+Done when the developer has approved the scene list (in order, with each
+scene's reason for its place), the case list, and the format with
+AskUserQuestion, and any criterion that can't be filmed is in `omitted` with
+its reason and how to test it by hand.
 
 ## 3. Rehearse, then record
 
@@ -98,7 +114,7 @@ node "$S/run.mjs" record "$OUT/scenes.json" "$STATE" "$OUT"        # or: screens
 | Exit | Do |
 |---|---|
 | 0 | Step 4 |
-| 1 | Read `failure.png` and `failure.aria.txt`. A wrong locator or timing is a script fix: fix, rehearse, record again. A feature that misbehaves is a finding: stop, and tell the developer which scene and what was on screen. Checks stay as strict as the criterion |
+| 1 | Read `failure.png` and `failure.aria.txt`. A wrong locator or timing is a script fix: fix, rehearse, record again. So is a cell or labelled box that is off screen or not found, since nothing is cropped from a scroll. A feature that misbehaves is a finding: stop, and tell the developer which scene and what was on screen. Checks stay as strict as the criterion |
 | 2 | Fix the script errors it lists |
 | 4 | The app showed a sign-in page: step 1, then record again |
 
@@ -113,13 +129,15 @@ that doesn't change what was filmed (compiled CSS a dev server rewrites).
 ```sh
 node "$S/assemble.mjs" "$OUT" --subject "<ticket subject>" \
   --branch "$(git rev-parse --abbrev-ref HEAD)" --sha "$(git rev-parse --short HEAD)" \
-  --limit-mb <max_attachment_mb> [--dirty] [--parts 2]
+  --limit-mb <max_attachment_mb> --state "$STATE" [--dirty] [--parts 2]
 ```
 
-It cuts page loads out of the take, encodes `demo.mp4` with chapter markers to
-fit the limit, and writes `sheet.png` (each scene's final frame),
-`demo-chapters.json` and `comment.md`. It prints `comment:` and one `attach:`
-line per file.
+It renders the opening screens, zoom shots and closing card, cuts page loads
+out of the take, encodes `demo.mp4` with chapter markers to fit the limit, and
+writes `screens.png` (every rendered screen and zoom shot), `sheet.png` (each
+step's final frame), `demo-chapters.json` and `comment.txt`. It prints
+`comment:` and one `attach:` line per file. A screen with text under the
+legibility floor stops it and names the text.
 
 Exit 5: the video can't fit the limit and stay readable. Ask the developer
 with AskUserQuestion: screenshots instead, or `--parts 2` for two videos on
@@ -127,17 +145,19 @@ the comment.
 
 ## 5. Review
 
-Read `sheet.png` first. Each frame should show its scene's criterion plainly,
-with the caption clear of what it describes; re-script any scene whose frame
-doesn't. Then `open "$OUT/demo.mp4"` for the developer and show `sheet.png`
-and the exact text of `comment.md`.
+Read `screens.png` in full first: every frame of every screen, not a sample.
+Each screen is styled, every word legible, each mark on the element it names,
+and the case letters match the comment. Then read `sheet.png`: each frame
+shows its scene's criterion plainly, with the caption clear of what it
+describes. Re-script any scene whose frames don't. Then `open "$OUT/demo.mp4"`
+for the developer and show both images and the exact text of `comment.txt`.
 
 Done when the developer has seen all three.
 
 ## 6. Post, after an explicit yes
 
 ```sh
-rmine issue comment <id> --file "$OUT/comment.md" --attach "$OUT/demo.mp4"
+rmine issue comment <id> --file "$OUT/comment.txt" --attach "$OUT/demo.mp4"
 ```
 
 Repeat `--attach` for each `attach:` line. Post the file that was shown: text
