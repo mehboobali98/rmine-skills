@@ -4,7 +4,7 @@ Rubric changes move every estimate the team produces, so they are called out
 here explicitly. Anchor changes should link the `/calibrate` evidence behind
 them.
 
-## Unreleased
+## 0.15.0
 
 ### Changed
 
