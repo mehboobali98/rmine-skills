@@ -4,6 +4,31 @@ Rubric changes move every estimate the team produces, so they are called out
 here explicitly. Anchor changes should link the `/calibrate` evidence behind
 them.
 
+## Unreleased
+
+### Changed
+
+- **Agent-driven estimates are laid out by stage, not by backend and frontend.**
+  An agent writes the code in both layers, so the split no longer said where a
+  developer's time goes. The breakdown is now `Design` and `Development`, the
+  two activities Redmine records. Development has one line per stage, named by
+  what it delivers and covering steering, review, refining and testing, then
+  final testing, PR reviews and demo, and QA fixes, each priced once for the
+  ticket. The backend and frontend checklists still apply, inside each stage.
+  Hand-written estimates keep the layer layout, and older estimates stay valid
+  as they are.
+- **Rubric: figures for the lines around the stages.** No anchor row moved.
+  Design, PR reviews and QA fixes are shares of the stage hours, taken from the
+  logged time of 36 deployed features. Final testing and discussions are priced
+  by flow and by question, and those figures are still judgment. Careful
+  reads of a diff are no longer priced on their own, because the anchors
+  already include them.
+- **`check_format.py` checks the stage layout.** A stage's parts must sum to it,
+  it must say what it delivers, a separate code review line is reported as
+  double-counting, and a missing shared line is reported.
+- **`/postmortem` reads a stage's parts as the lines to compare**, so each keeps
+  its own anchor row.
+
 ## 0.14.0
 
 ### Changed

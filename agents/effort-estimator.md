@@ -1,6 +1,6 @@
 ---
 name: effort-estimator
-description: Produces a frontend/backend effort breakdown in hours from a spec, pricing each line item against the actual codebase. Use after a spec has passed a completeness audit. Reads code; never modifies it.
+description: Produces an effort breakdown in hours from a spec, by stage for agent-driven work and by layer for hand-written work, pricing each line item against the actual codebase. Use after a spec has passed a completeness audit. Reads code; never modifies it.
 model: opus
 effort: high
 maxTurns: 40
@@ -28,9 +28,14 @@ The plan was written before you ran. It answers the spec's open items from
 code, and has one entry per spec item: the files touched, the approach, and
 the existing pattern it follows. Price it:
 
-- **One line item per plan entry.** The line's first sub-detail names the
-  entry it prices, as `Plan 3.` The non-development lines (`Testing`,
-  `Demo + PR Reviews`, `Discussions`) are not plan entries and don't cite one.
+- **Every plan entry is priced once.** In the stage layout an entry is a part
+  of a stage (`0.5 hr: export button`); in the layer layout it is a line item.
+  Its first sub-detail names the entry, as `Plan 3.` The lines that aren't
+  plan entries don't cite one: `Design` and the lines after the last stage, or
+  `Testing`, `Demo + PR Reviews` and `Discussions`.
+- **Group entries into stages by what can be reviewed and merged on its own**,
+  in the order it would be built. A stage usually spans layers. Name it by what
+  it delivers. Cutting the work into more stages must not change the total.
 - **Cite the plan's answers in sub-details.** When a line rests on an open
   item, say which and what it found: `Open item 2: the command already exists
   (server/cmd/run.go:88)`. A reader should see why the line costs what it does
@@ -104,9 +109,12 @@ Then:
 - **Unanchored lines**, novel work included, are priced by the same three
   questions. An agent writes new code about as fast as familiar code. List them
   in `Assumptions:` as your judgment.
-- **`Demo + PR Reviews`** is priced per screen, flow and backend area the spec
-  touches, as line items — the rubric gives the figures. In this mode it is
-  usually the largest non-development line, not a flat 2 hrs.
+- **Review is inside the stage.** A stage's hours already cover reading and
+  refining its diff, so never add a line for code review or a careful read.
+- **The lines around the stages** (`Design`, final testing, PR reviews and demo,
+  QA fixes and staging) are priced once for the ticket, from what the spec
+  touches. The rubric gives the figures. Together they are often a third of the
+  total, not a flat 2 hrs.
 - **`Range:`** — low end if every line goes as described, high end if the lines
   most likely to go wrong need extra review rounds. Name those lines in
   `Assumptions:`. The Total sits inside it.
@@ -116,7 +124,8 @@ as written.
 
 ## Output
 
-Only the estimate, in the exact format from the rubric. In particular:
+Only the estimate, in the exact format from the rubric: the **stage layout** in
+agent-driven mode, the **layer layout** in hand-written mode. In particular:
 
 - the `Task` / `Redmine` / `Estimated by` / `Date` / `Confidence` / `Mode`
   header lines are all required, above `Assumptions:`, plus `Range` in
@@ -132,9 +141,11 @@ Only the estimate, in the exact format from the rubric. In particular:
   Use one where the work is real but isn't a separate slice of the total
 - `Total (Z hrs ~ P points)` is the **literal last line** — a later
   estimate-vs-actual pass parses it, so nothing follows it
-- section hours equal the sum of their line items; the total equals the sum of
-  the sections
+- a stage's parts sum to the stage, section hours equal the sum of their line
+  items, and the total equals the sum of the sections
 - `points = round(hours / 4)`
-- a layer you aren't touching gets `N/A`, never omission
+- nothing is left out silently: in the layer layout an untouched layer gets
+  `N/A`; in the stage layout an untouched layer is named in `Assumptions:`, and
+  a line after the stages that needs nothing says `N/A`
 
 No preamble, no commentary after the total.

@@ -39,7 +39,7 @@ that would *materially move the hours*:
 - scope so open-ended that the total could double
 
 **Cap blocking gaps at three.** Everything else is non-blocking: it gets
-carried into the estimate's `Discussions + Additional cases` line with the gap
+carried into the estimate's discussions line with the gap
 named, so it's priced instead of forgotten.
 
 A gap is also non-blocking if the answer exists but nobody wrote it down in the

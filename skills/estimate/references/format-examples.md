@@ -4,17 +4,21 @@ Two worked estimates showing the house format. **The numbers are invented** —
 they are here to demonstrate structure and specificity, not to calibrate
 anything. Calibration lives in the anchor table in `rubric.md`.
 
-Read these for six things:
+Read these for seven things:
 
 - **Shape.** The required header lines, where `Assumptions:` sits,
-  `Total (...)` as the literal last line, `N/A` for a layer that was considered
-  and not needed. Both entries below pass `scripts/check_format.py`; run it on
+  `Total (...)` as the literal last line. The first entry is in the stage
+  layout, the second in the layer layout, with `N/A` for a layer that was
+  considered and not needed. Both entries below pass `scripts/check_format.py`; run it on
   anything you write.
 - **Mode.** The first entry is `agent-driven`, the default: it carries a
-  `Range:` around its Total, its development lines are small because they
-  price the developer's time rather than the agent's, and its review line is
-  itemised by the screens and backend areas a reviewer has to check. The second
+  `Range:` around its Total, and its parts are small because they price the
+  developer's time rather than the agent's. The second
   is `hand-written`, priced from the hand-written column with no range.
+- **Stages.** Each is named by what it delivers and spans layers. Its hours
+  cover steering, reviewing, refining and testing it, so no line prices code
+  review again. Its parts put the hours first and sum to the stage. Final
+  testing, PR reviews, the demo and QA fixes are priced once, after the stages.
 - **Nesting.** A numbered outline — `1.` for sections, `a.` for line items,
   `i.` and deeper for sub-details. This is what a Google Doc produces, and the
   level a line sits at is what says whether it's a section, a priced item, or
@@ -24,19 +28,17 @@ Read these for six things:
 - **Specificity.** Every line item names a real thing — a service, a table, a
   generator. `Export service following the existing CSV exporter pattern` is a
   line item; `Update the service` is a guess with a number attached.
-- **Plan citations.** Every development line's first sub-detail names the
-  plan entry it prices (`Plan 1.`), and a line that rests on an open item cites
+- **Plan citations.** The first sub-detail of every part, or of every
+  development line in the layer layout, names the plan entry it prices (`Plan 1.`), and a line that rests on an open item cites
   the plan's answer. The first entry's background job depends on an
   `unverified` answer, so `Assumptions:` names it as the top of the range.
 - **Unpriced line items.** `2.b` in the second entry carries no hours. It
   describes what the section covers rather than claiming a slice of it, and its
   priced siblings still sum to the section — so nothing hides behind it.
 
-The non-development lines differ between the two on purpose: the first entry is
-under ~10 hrs, so Testing collapses into `Demo + PR Reviews + Testing`, and
-being agent-driven, that line is itemised by what has to be checked; the second
-is over, so Testing stands alone at roughly 10–15% of dev hours, and its review
-line is the hand-written flat default. The rules are in `rubric.md`.
+In the second entry Testing stands alone at roughly 10–15% of dev hours, and its
+review line is the hand-written flat default. The rules for both are in
+`rubric.md`.
 
 Note how `Confidence` differs between the two, and that neither is a bare
 grade — the reason is the part a reader can act on.
@@ -67,28 +69,34 @@ to exist, you'll get real time entries for unrelated work.
     top of the range: if the relay refuses, the job sends a download link, which
     takes extra review rounds.
 **Breakdown**:
-    1. Backend (2 hrs)
-        a. Export service following the existing CSV exporter pattern (0.75 hr)
-            i. Plan 1. Open item 1: the exporter already streams rows (app/exporters/csv_exporter.rb:42)
-            ii. Column selection from the list view preference
-            iii. Background job for exports over 10k rows, depends on open item 2
-        b. Controller action, route, ability (0.5 hr)
-            i. Plan 2.
-        c. Serializer changes for the export payload (0.25 hr)
-            i. Plan 3.
-        d. Rake task to backfill the export_enabled flag for existing tenants (0.5 hr)
-            i. Plan 4.
-    2. Frontend (1 hr)
-        a. Export button and format dropdown in the listing toolbar (0.5 hr)
-            i. Plan 5.
-            ii. Redux slice, action mapper, API method
-        b. Progress toast for background exports (0.5 hr)
-            i. Plan 6.
-    3. Demo + PR Reviews + Testing (3 hrs)
-        a. Export flow in the browser: both formats, column selection, a 10k+ row export (1.5 hr)
-        b. Careful read of the backfill and ability changes (0.5 hr)
-        c. Specs for the exporter and the backfill, and the demo (1 hr)
-    4. Total (6 hrs ~ 2 points)
+    1. Design (0.5 hr)
+        a. Plan, technical decisions and stages (0.5 hr)
+    2. Development (6 hrs)
+        a. Stage 1: export from the listing screen (2.5 hrs)
+            i. 0.5 hr: Export service following the existing CSV exporter pattern
+                1. Plan 1. Open item 1: the exporter already streams rows (app/exporters/csv_exporter.rb:42)
+                2. Column selection from the list view preference
+            ii. 0.5 hr: Controller action, route, ability
+                1. Plan 2.
+            iii. 0.25 hr: Serializer changes for the export payload
+                1. Plan 3.
+                2. Anchor: Presenter or serializer changes
+            iv. 0.5 hr: Rake task to backfill the export_enabled flag for existing tenants
+                1. Plan 4.
+                2. Anchor: Rake task to backfill existing tenants
+            v. 0.5 hr: Export button and format dropdown in the listing toolbar
+                1. Plan 5.
+                2. Redux slice, action mapper, API method
+            vi. 0.25 hr: Specs for the exporter and the backfill
+        b. Stage 2: exports over 10k rows run in the background (1 hr)
+            i. 0.5 hr: Background job that mails the file, depends on open item 2
+                1. Plan 6.
+            ii. 0.5 hr: Progress toast
+                1. Plan 7.
+        c. Final testing: a 10k+ row export on staging, from button to mail (1 hr)
+        d. PR reviews and demo (1 hr)
+        e. QA fixes and staging (0.5 hr)
+    3. Total (6.5 hrs ~ 2 points)
 
 **Task**: Track who changed a widget and when
 **Redmine**: https://redmine.example.com/issues/12346

@@ -96,7 +96,7 @@ command is a slower way of guessing.
   wanted, whether an edge case matters.
 
 Non-blocking gaps mostly don't belong in the comment at all. They are already
-priced into the `Discussions + Additional cases` line by `/estimate` with the
+priced into the discussions line by `/estimate` with the
 gap named. Including them dilutes the questions that block.
 
 ## 4. Ask what's answerable here
@@ -190,7 +190,7 @@ Then say plainly where things stand:
   waiting on a person. Don't describe this as done.
 - **Still `INCOMPLETE`, user wants a number anyway** → `/estimate` can override,
   in which case every unanswered recommendation becomes a stated assumption, the
-  `Discussions` line widens, and `Confidence` drops to `Low`. That is a real
+  discussions line widens, and `Confidence` drops to `Low`. That is a real
   option and worth naming — an estimate with honest assumptions beats a blocked
   ticket — but the reader has to be told which one they're holding.
 

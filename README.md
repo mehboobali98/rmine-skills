@@ -10,7 +10,7 @@ above: multi-step workflows that read a ticket and do something useful with it.
 
 | Skill | What it does |
 |---|---|
-| `/estimate <issue>` | Turns a Redmine ticket into a frontend/backend effort breakdown in hours and points — gated on spec completeness, priced against the actual codebase, then independently reviewed. Priced by default as agent-driven work: the developer's time to describe, review and check what an agent writes. |
+| `/estimate <issue>` | Turns a Redmine ticket into an effort breakdown in hours and points, by stage of work — gated on spec completeness, priced against the actual codebase, then independently reviewed. Priced by default as agent-driven work: the developer's time to describe, review and check what an agent writes. |
 | `/calibrate <paths>` | Compares past estimates against hours actually logged, to find out whether the rubric is systematically off, separately for agent-driven and hand-written estimates. Reports drift *and* whether the data is good enough to act on. |
 | `/log [day]` | Drafts a day's Redmine time entries from git activity: which ticket branches and review worktrees you touched, and for how long relative to each other. You give the day's total, it splits the hours, and nothing is logged until you approve the table. |
 | `/postmortem <issue>` | For one finished ticket, lines its estimate up against where the time went: git proposes which lines the development hours went into, the developer confirms, and each anchor row is checked against its range. Writes `postmortems/postmortem-<id>.md`, the per-ticket evidence a rubric PR has to cite, and rolls every postmortem up into one view per anchor row. |
@@ -72,7 +72,7 @@ their first run.
 ## Calibration
 
 `/estimate` prices against `skills/estimate/references/rubric.md` — the house
-output format, backend and frontend checklists, and a table of hour anchors for
+output formats, backend and frontend checklists, and a table of hour anchors for
 recurring work, derived from real estimates against this team's Rails + React
 product.
 
@@ -95,7 +95,7 @@ number to a customer should know:
 `/calibrate` is what closes that loop. See below.
 
 `skills/estimate/references/format-examples.md` sits alongside the rubric with
-two worked estimates showing the required shape and the level of specificity
+two worked estimates, one per layout, showing the required shape and the level of specificity
 expected in a line item. Its numbers are invented on purpose — it teaches
 format, never pricing.
 

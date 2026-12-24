@@ -17,7 +17,9 @@ for the bar a calibration result has to clear.
 ## Output format
 
 The breakdown is a **numbered outline** — one level per degree of nesting,
-the way it comes out of a Google Doc:
+the way it comes out of a Google Doc. It has two layouts, and the mode picks
+one: **agent-driven work uses the stage layout, hand-written work the layer
+layout.** The header is the same in both:
 
 ```
 **Task**: <task name>
@@ -29,9 +31,57 @@ the way it comes out of a Google Doc:
 **Range**: <low>–<high> hrs                    ← required in agent-driven mode
 **Assumptions**:
     <what the number depends on — linked tickets treated as shipped,
-     non-blocking gaps priced into Discussions, lines priced above their
-     agent-driven row and why, the lines that set the top of the range,
-     least-confident areas>
+     non-blocking gaps, lines priced above their agent-driven row and why,
+     the lines that set the top of the range, least-confident areas>
+```
+
+### Stage layout
+
+An agent writes the code, so the hours follow what the developer does: decide,
+steer, check. The two sections are the two activities Redmine records, which
+makes estimate and logged hours comparable without splitting anything by hand.
+
+```
+**Breakdown**:
+    1. Design (X hrs)
+        a. Plan, technical decisions and stages (N hr)
+        b. Discussions and approval (N hr)           ← only when questions are open
+            i. <the question these hours buy>
+    2. Development (Y hrs)
+        a. Stage 1: <what it delivers> (N hr)
+            i. 0.5 hr: <part>
+                1. Plan 1.
+                2. Anchor: <row in the table below>
+            ii. 0.25 hr: <part>
+        b. Stage 2: <what it delivers> (N hr)
+        c. Final testing: <flows, devices, outside systems> (N hr)
+        d. PR reviews and demo (N hr)
+        e. QA fixes and staging (N hr)
+    3. Total (Z hrs ~ P points)
+```
+
+- **A stage is something that can be reviewed and merged on its own**, named by
+  what it delivers. "Stage 2: scheduled exports" tells a reader what the hours
+  buy; "Stage 2: backend" doesn't.
+- **A stage's hours cover all of its work**: describing it to the agent,
+  steering, reading and refining the diff, and testing the stage. There is no
+  separate line for code review. The anchors already include it, so a second
+  line would charge the same hours twice.
+- **Parts carry the pricing.** Each is one priced piece, hours first, with its
+  plan entry and anchor row under it, and they sum to the stage.
+- **More stages never means more hours.** Cutting a stage in two moves its
+  parts; it doesn't add any. If a total grows because of how the work was cut,
+  a part was counted twice.
+- **The last three lines are priced once for the ticket**, not per stage. On a
+  small ticket merge them: `Final testing, PR reviews, demo and QA fixes
+  (1 hr)`. One that needs nothing says `N/A`.
+- **Walk both checklists below for every stage.** When no stage touches the
+  backend or the frontend, say so in `Assumptions:`, so a reader can tell
+  considered from forgotten.
+
+### Layer layout
+
+```
 **Breakdown**:
     1. Backend (X hrs)
         a. <line item> (N hr)
@@ -45,6 +95,9 @@ the way it comes out of a Google Doc:
         a. <the gap these hours buy>
     6. Total (Z hrs ~ P points)
 ```
+
+Agent-driven estimates written before the stage layout use this one too. They
+stay valid; don't convert them.
 
 Rules that hold on every estimate:
 
@@ -65,11 +118,13 @@ Rules that hold on every estimate:
   4, 6, 8. A line item priced at 3.5 is a line item that wants splitting.
 - **Section hours must equal the sum of their line items**, and the total must
   equal the sum of the sections. This is checked.
-- **A layer that isn't touched gets `N/A`, not omission.** `Frontend (N/A)`
-  says "considered, nothing needed"; a missing heading says "forgot".
+- **In the layer layout, a layer that isn't touched gets `N/A`, not omission.**
+  `Frontend (N/A)` says "considered, nothing needed"; a missing heading says
+  "forgot".
 - Sub-details sit under a priced line item without prices of their own — they
-  justify the number, they don't subdivide it. Nest them as deep as the work
-  needs; the checker only cares that they are deeper than the item they explain.
+  justify the number, they don't subdivide it. A stage's parts are the one
+  exception. Nest them as deep as the work needs; the checker only cares that
+  they are deeper than the item they explain.
 - **`Mode:` is `agent-driven` or `hand-written`** — see `## Work mode`. An
   agent-driven estimate also carries `Range: <low>–<high> hrs`, and the Total
   sits inside it.
@@ -88,7 +143,7 @@ the estimator feels:
   an existing in-repo pattern the estimator read.
 - **Medium** — a few line items had no close anchor row, or a pattern the work
   depends on couldn't be confirmed in the codebase.
-- **Low** — a `Discussions` line was needed, or several line items are
+- **Low** — hours had to be set aside for open questions, or several line items are
   judgment rather than calibration. A Low estimate is a range presented as a
   number; say so when handing it to anyone.
 
@@ -101,24 +156,46 @@ Who and when are there for the same reason plus one more: `/calibrate` can
 read per-person drift off `Estimated by`, and `Date` is what makes a stale
 estimate visible when the ticket has moved on since.
 
+## The lines around the stages
+
+For the stage layout. The shares come from one team's logged time: 36 deployed
+features with 5 or more hours of stage work, from five monthly releases, the
+time entries sorted by their comments. They are averages, and most tickets land
+a few hours either side, so move a line when the spec gives a reason and say
+what it is. The entries don't say which tickets were agent-driven. Shares are
+of the **stage hours**, all stages added together.
+
+- **Plan, technical decisions and stages**: 10–15%, at least 0.5. The lower end
+  is for large tickets and for work that follows an existing pattern.
+- **Discussions and approval**: 0.5 for each open question a person has to
+  answer, 4 at most. Name every question under the line, or drop it. A question
+  already answered on the ticket, or already priced in a stage, doesn't get
+  bought again here.
+- **Specs** are a part of their stage, 10–15% of its other parts. The agent
+  writes them; the hours are deciding what to verify and reading what it wrote.
+- **Final testing**: 1–2 for each user flow someone clicks through from end to
+  end, and for each run on a real device, an outside system or a large data
+  set. An agent doesn't shorten these. Price only what a stage's own check
+  couldn't cover; the stages already include testing themselves.
+- **PR reviews and demo**: about 10% for AI review rounds, human reviews and
+  the replies to them, at least 0.5, plus 0.5–1 for the demo, or 2 when a new
+  screen will come back with demo comments. Don't price it per PR: the number
+  of PRs follows the number of stages, and how the work is cut must not move
+  the total.
+- **QA fixes and staging**: 10–15%, at least 0.5.
+
+As a cross-check, all the lines around the stages together were about a third
+of the logged total. An estimate far from that needs a reason. Tickets that are
+mostly research don't fit these shares; price their questions directly.
+
 ## The non-development lines
 
-- **Testing** — its own line, roughly 10–15% of dev hours in either mode. Under
-  ~10 hrs total, it collapses into `Demo + PR Reviews + Testing (N hr)`. In
-  agent-driven mode the agent writes the specs; the hours are deciding what to
-  verify and reading what it wrote.
-- **Demo + PR Reviews**
-  - *Hand-written:* 2 hrs is the default and covers most tasks. 0.5 for
-    something trivial, 4 when the task is 50+ hrs.
-  - *Agent-driven:* this is where most of the developer's time now goes, so it
-    is priced from what the spec touches rather than as a flat figure. About
-    1–2 hrs for each screen or user flow someone has to click through (browser
-    checks, UI feedback rounds), 0.5 for each backend area whose diff needs a
-    careful read (permissions, data changes), and 0.5–1 for the demo. Write
-    them as line items under the section. Provisional: on the ticket behind
-    [issue #8](https://github.com/mehboobali98/rmine-skills/issues/8), review,
-    demo and discussions took 8 of 25 hrs, the only part of the estimate that
-    ran over.
+For the layer layout.
+
+- **Testing** — its own line, roughly 10–15% of dev hours. Under
+  ~10 hrs total, it collapses into `Demo + PR Reviews + Testing (N hr)`.
+- **Demo + PR Reviews** — 2 hrs is the default and covers most tasks. 0.5 for
+  something trivial, 4 when the task is 50+ hrs.
 - **Discussions + Additional cases** — 2–4 hrs, and only when the spec left
   real questions open. This is where acknowledged uncertainty gets priced
   instead of being smuggled into padded line items. If the auditor flagged
@@ -132,7 +209,7 @@ estimate visible when the ticket has moved on since.
 
 ## Backend checklist
 
-Walk it in order; most backend work is some subset, and a missing step is the
+Walk it in order, once per stage in the stage layout; most backend work is some subset, and a missing step is the
 single most common way an estimate comes in low.
 
 1. Schema change / migration — name the tables and columns
@@ -264,7 +341,7 @@ The difference between a useful estimate and a guess is specificity. Write
 `Update TriggerCustomActionService to handle multiple resources (2 hr)`, not
 `Update the service (2 hr)`. Grep the codebase for the actual class, table and
 file names before pricing anything — if a line item can't name what it touches,
-that's a sign the spec is vague there, and it belongs in the Discussions line.
+that's a sign the spec is vague there, and it belongs in the discussions line.
 
 ## Known bias
 
