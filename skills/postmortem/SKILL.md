@@ -61,7 +61,8 @@ commits read as this ticket's work.
 The script:
 
 - parses the estimate's priced leaf lines, each with its section and any
-  `Anchor:` row under it;
+  `Anchor:` row under it. In the stage layout a stage's parts are the lines, and
+  the stage is their section;
 - takes each ticket branch's own commits (first-parent, merges excluded), keeps
   those by the people who logged time on the ticket and made after the
   estimate's `Date:`, and reports how many others it dropped;
@@ -83,6 +84,8 @@ in one round:
   which line it belongs to, or none (scope that wasn't in the estimate, which
   is itself a finding). Rerun with `--assign <file-or-glob>=<line>`.
 - **Lines git can't see.** Demo, PR reviews and discussions make no commits.
+  In the stage layout, compare the `Design` section with the logged Design hours
+  directly.
   Use the non-Development activity totals and the time-entry comments
   ("Development completed and demo") to propose hours, and have the developer
   settle them.

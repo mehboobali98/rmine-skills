@@ -162,11 +162,95 @@ NUMBERED_CASES = [
 ]
 
 
+# The stage layout, for agent-driven work: Design and Development, the two
+# activities Redmine records, with one priced line per stage.
+STAGED = """\
+**Task**: Export widgets as CSV
+**Redmine**: https://redmine.example.com/issues/12345
+**Estimated by**: A. Engineer
+**Date**: 2026-03-04
+**Confidence**: Medium — two shared lines are judgment
+**Mode**: agent-driven
+**Range**: 6–12 hrs
+**Assumptions**:
+    The CSV exporter pattern is treated as shipped.
+**Breakdown**:
+    1. Design (1.5 hrs)
+        a. Plan, technical decisions and stages (1 hr)
+        b. Discussions and approval (0.5 hr)
+            i. How long exported files are kept
+    2. Development (6.5 hrs)
+        a. Stage 1: export from the listing screen (2 hrs)
+            i. 1.5 hr: Export service following the CSV exporter
+                1. Plan 1.
+                2. Anchor: Sync / integration logic against a third-party API
+            ii. 0.5 hr: Export button in the toolbar
+                1. Plan 2.
+        b. Stage 2: scheduled exports (1.5 hrs)
+            i. Plan 3.
+        c. Final testing: export then import on staging (1 hr)
+        d. PR reviews and demo (1.5 hrs)
+        e. QA fixes and staging (0.5 hr)
+    3. Total (8 hrs ~ 2 points)
+"""
+
+STAGED_CASES = [
+    ("stage layout, clean", lambda s: s, None),
+    ("stage parts must sum to the stage",
+     lambda s: s.replace("i. 1.5 hr: Export service", "i. 1 hr: Export service"), "its parts sum to 1.5"),
+    ("stage parts keep the 0.25 grid",
+     lambda s: s.replace("i. 1.5 hr: Export service", "i. 1.4 hr: Export service")
+                .replace("ii. 0.5 hr: Export button", "ii. 0.6 hr: Export button"), "0.25 hr granularity"),
+    ("half-priced parts are caught",
+     lambda s: s.replace("ii. 0.5 hr: Export button", "ii. Export button"), "its parts sum to 1.5"),
+    ("a stage names what it delivers",
+     lambda s: s.replace("Stage 2: scheduled exports (1.5 hrs)", "Stage 2 (1.5 hrs)"), "name what the stage delivers"),
+    ("a stage carries hours",
+     lambda s: s.replace("Stage 2: scheduled exports (1.5 hrs)", "Stage 2: scheduled exports"), "a stage carries its own hours"),
+    ("no stages at all",
+     lambda s: s.replace("Stage 1: export", "Export").replace("Stage 2: scheduled", "Scheduled"), "no `Stage N:` line"),
+    ("design may be N/A",
+     lambda s: s.replace("""    1. Design (1.5 hrs)
+        a. Plan, technical decisions and stages (1 hr)
+        b. Discussions and approval (0.5 hr)
+            i. How long exported files are kept
+""", "    1. Design (N/A)\n").replace("Total (8 hrs", "Total (6.5 hrs"), None),
+    ("design may not be left out",
+     lambda s: s.replace("""    1. Design (1.5 hrs)
+        a. Plan, technical decisions and stages (1 hr)
+        b. Discussions and approval (0.5 hr)
+            i. How long exported files are kept
+""", "").replace("Total (8 hrs", "Total (6.5 hrs"), "no Design section"),
+    ("unnamed discussions are padding",
+     lambda s: s.replace("            i. How long exported files are kept\n", ""), "they're padding"),
+    ("review is not priced twice",
+     lambda s: s.replace("c. Final testing: export then import on staging (1 hr)",
+                         "c. Final testing (0.5 hr)\n        f. Code review of each stage (0.5 hr)"), "already inside each stage"),
+    ("careful read is not priced twice",
+     lambda s: s.replace("c. Final testing: export then import on staging (1 hr)",
+                         "c. Final testing (0.5 hr)\n        f. Careful read of the exporter (0.5 hr)"), "already inside each stage"),
+    ("QA fixes can't be forgotten",
+     lambda s: s.replace("        e. QA fixes and staging (0.5 hr)\n", "").replace("(6.5 hrs)", "(6 hrs)")
+                .replace("Total (8 hrs", "Total (7.5 hrs"), "no line for QA fixes"),
+    ("shared lines may be merged on a small ticket",
+     lambda s: s.replace("""        c. Final testing: export then import on staging (1 hr)
+        d. PR reviews and demo (1.5 hrs)
+        e. QA fixes and staging (0.5 hr)
+""", "        c. Final testing, PR reviews, demo and QA fixes (3 hrs)\n"), None),
+    ("a shared line may say N/A",
+     lambda s: s.replace("e. QA fixes and staging (0.5 hr)", "e. QA fixes and staging: N/A, no QA on this ticket")
+                .replace("(6.5 hrs)", "(6 hrs)").replace("Total (8 hrs", "Total (7.5 hrs"), None),
+    ("the two layouts don't mix",
+     lambda s: s.replace("    3. Total (8 hrs", "    3. Testing (1 hr)\n    4. Total (9 hrs"), "don't mix"),
+]
+
+
 def run():
     failures = []
     for name, mutate, expected, sample in (
         [(n, m, e, GOOD) for n, m, e in CASES]
         + [(n, m, e, NUMBERED) for n, m, e in NUMBERED_CASES]
+        + [(n, m, e, STAGED) for n, m, e in STAGED_CASES]
     ):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
             f.write(mutate(sample))
@@ -184,7 +268,7 @@ def run():
 
     for failure in failures:
         print("FAIL " + failure)
-    total = len(CASES) + len(NUMBERED_CASES)
+    total = len(CASES) + len(NUMBERED_CASES) + len(STAGED_CASES)
     print(f"\n{total - len(failures)}/{total} passed")
     return 1 if failures else 0
 

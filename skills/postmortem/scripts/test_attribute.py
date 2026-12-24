@@ -73,6 +73,51 @@ def test_parse_items():
     check("hints from item and details", items[1]["hints"], ["cdw/pcb_record_merger"])
 
 
+STAGED = """Task: Export widgets
+Redmine: https://pm.example.com/issues/7002
+Date: 2026-09-03
+Mode: agent-driven
+Breakdown:
+1. Design (1 hr)
+    a. Plan, technical decisions and stages (1 hr)
+2. Development (4 hrs)
+    a. Stage 1: export from the listing (2 hrs)
+        i. 1.5 hr: Export service `Exports::WidgetExporter`
+            1. Plan 1.
+            2. Anchor: Presenter or serializer changes
+        ii. 0.5 hr: Export button
+    b. Stage 2: scheduled exports (1 hr)
+        i. Plan 3. `Exports::Scheduler`
+    c. PR reviews and demo (1 hr)
+3. Total (5 hrs ~ 1 points)
+"""
+
+
+def test_parse_stage_parts():
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+        f.write(STAGED)
+    try:
+        items = attribute.parse_items(f.name)
+    finally:
+        os.unlink(f.name)
+    check("a stage's parts are the items", [(i["section"], i["text"], i["estimate"]) for i in items],
+          [("Design", "Plan, technical decisions and stages", 1.0),
+           ("Stage 1", "Export service `Exports::WidgetExporter`", 1.5), ("Stage 1", "Export button", 0.5),
+           ("Stage 2", "Stage 2: scheduled exports", 1.0), ("Development", "PR reviews and demo", 1.0)])
+    check("anchor sits on its part", [i["anchor"] for i in items[1:3]], ["Presenter or serializer changes", None])
+    check("hints sit on their part", items[1]["hints"], ["exports/widget_exporter"])
+
+
+def test_hours_first_detail_in_the_layer_layout():
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+        f.write(ESTIMATE.replace("        i. Keys come from `record['Asset_Tag']`", "        i. 0.5 hr: keys\n        ii. 0.5 hr: tests"))
+    try:
+        items = attribute.parse_items(f.name)
+    finally:
+        os.unlink(f.name)
+    check("older estimates keep their lines", [i["estimate"] for i in items], [1.0, 4.0, 1.0, 1.0, 0.5])
+
+
 def test_commit_weights():
     check("session gaps", attribute.commit_weights([0, 600, 1200, 1200 + 7200]), [15, 10, 10, 15])
 
