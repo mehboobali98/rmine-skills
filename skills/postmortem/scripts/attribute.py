@@ -79,7 +79,9 @@ def parse_items(path):
 
     A priced line with priced lines under it is a subtotal, not an item. A
     section priced on its own line with nothing priced under it (Demo + PR
-    Reviews, Discussions) is an item itself.
+    Reviews, Discussions) is an item itself. In the stage layout a stage's
+    parts ("0.5 hr: export button") are the items, so each keeps its own
+    anchor; only there, because older estimates used the same words for notes.
     """
     lines = open(path).read().splitlines()
     start = next((i for i, l in enumerate(lines) if fmt.content(l).replace("*", "").strip() == "Breakdown:"), None)
@@ -87,7 +89,11 @@ def parse_items(path):
         raise ValueError("%s has no Breakdown: line" % path)
     levels = fmt.levels_of(lines, start)
 
-    rows = []
+    staged = fmt.is_stage_layout(
+        m.group("name") for m in (fmt.SECTION_RE.match(fmt.content(l)) for l in lines[start + 1:]
+                                  if l.strip() and levels[len(l) - len(l.lstrip())] == 0) if m)
+
+    rows, in_stage = [], False
     for i in range(start + 1, len(lines)):
         line = lines[i]
         if not line.strip():
@@ -96,7 +102,10 @@ def parse_items(path):
         if fmt.TOTAL_RE.match(text):
             break
         level = levels[len(line) - len(line.lstrip())]
-        priced = fmt.PRICED_RE.search(text)
+        if level == 1:
+            in_stage = staged and bool(fmt.STAGE_RE.match(text))
+        part = fmt.PART_RE.match(text) if in_stage and level > 1 else None
+        priced = part or fmt.PRICED_RE.search(text)
         section = fmt.SECTION_RE.match(text) if level == 0 else None
         discussion = fmt.DISCUSSION_RE.match(text) if level == 0 else None
         hours = None
@@ -104,12 +113,16 @@ def parse_items(path):
             hours = float(discussion.group("hours"))
         elif priced:
             hours = float(priced.group("hours"))
-        rows.append({"level": level, "text": text, "hours": hours, "section": bool(section or discussion)})
+        rows.append({"level": level, "text": fmt.PART_RE.sub("", text) if part else text, "hours": hours,
+                     "section": bool(section or discussion)})
 
-    items, current_section = [], None
+    items, current_section, parent = [], None, None
     for n, row in enumerate(rows):
         if row["level"] == 0:
-            current_section = re.sub(r"\s*[:(].*$", "", row["text"])
+            current_section = parent = re.sub(r"\s*[:(].*$", "", row["text"])
+        elif row["level"] == 1:
+            stage = staged and fmt.STAGE_RE.match(row["text"])
+            current_section = re.sub(r"\s*[:(].*$", "", row["text"]) if stage else parent
         if row["hours"] is None:
             continue
         below = []

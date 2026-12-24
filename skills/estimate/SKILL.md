@@ -1,6 +1,6 @@
 ---
 name: estimate
-description: Turn a Redmine ticket into a frontend/backend effort estimate in hours and points, via a spec-completeness gate, a codebase-aware estimator, and an independent validator. Use when the user asks to estimate a ticket, scope a spec, break down effort, produce an ETA, or asks "how long will <issue> take". Run from inside the product repo being estimated.
+description: Turn a Redmine ticket into an effort estimate in hours and points, by stage of work, via a spec-completeness gate, a codebase-aware estimator, and an independent validator. Use when the user asks to estimate a ticket, scope a spec, break down effort, produce an ETA, or asks "how long will <issue> take". Run from inside the product repo being estimated.
 ---
 
 # Estimate
@@ -117,7 +117,7 @@ Step 3 works through those.
 next move is fixing the spec rather than estimating it anyway — point at
 `/spec-interview <id>`, which ships with this plugin, runs the same auditor, and
 writes the answers back to the ticket. The user can also override by saying so,
-in which case each gap becomes a stated assumption, the `Discussions` line
+in which case each gap becomes a stated assumption, the discussions line
 widens, and `Confidence` drops to `Low`.
 
 **If it returned `WORTH ASKING` items:** ask them with AskUserQuestion *before*
@@ -281,7 +281,7 @@ reader who doesn't see them will over-trust it:
 - which linked tickets were treated as shipped foundations vs dependencies
 - each `unverified` answer from the plan that a line depends on, and the test
   that would settle it
-- anything the auditor flagged non-blocking that you priced into Discussions
+- anything the auditor flagged non-blocking that you priced into the discussions line
 - which parts you're least confident in
 - any line item priced with no close match in the rubric's anchor table — those
   are the estimator's judgment rather than the team's calibration, and deserve

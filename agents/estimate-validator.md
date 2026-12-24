@@ -32,7 +32,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/estimate/scripts/check_format.py" <estimat
 It covers arithmetic, `points = round(hours / 4)`, the required header lines
 (`Mode:` among them, and `Range:` containing the Total in agent-driven mode),
 `Assumptions:` above `Breakdown:`, `Total` as the literal last line, `N/A`
-rather than a missing layer, and 0.25 granularity. Report whatever it prints
+rather than a missing layer, stages whose parts sum to them, no separate
+review line beside the stages, and 0.25 granularity. Report whatever it prints
 verbatim — those are facts, not judgment, and re-deriving them by hand wastes
 the pass.
 
@@ -62,8 +63,10 @@ judgment no script can make.**
    estimate, the common failure is a line at hand-written size: above its
    Agent-driven row with no named reason in its sub-detail, or an unanchored
    line priced as the time to build it rather than to describe, review and
-   check it. "It's complex" is not a reason. Also check that `Demo + PR
-   Reviews` is priced per screen, flow and backend area, not as a flat figure.
+   check it. "It's complex" is not a reason. Also check that final testing,
+   PR reviews and QA fixes (`Demo + PR Reviews` in the layer layout) are priced
+   from the flows, devices and stage hours involved, not as a flat figure, and
+   that nothing in them repeats a check a stage already includes.
    In a hand-written estimate, the failure is the reverse: a line priced at
    Agent-driven rates.
 6. **Double-counted risk** — a `Discussions` buffer covering an ambiguity that
@@ -74,11 +77,11 @@ judgment no script can make.**
    carries a `Discussions` line, or several line items with no matching anchor
    row, is the most misleading thing an estimate can do: it tells the reader to
    trust a number that is mostly judgment. Grading down is a finding.
-9. **Plan coverage.** Each development line names the plan entry it prices in
+9. **Plan coverage.** Each development line, or each part of a stage, names the plan entry it prices in
    its first sub-detail (`Plan 3.`). A priced line with no plan entry is a
    finding, unless it says `Not in plan.` and the spec asks for the work. So
-   is a plan entry with no priced line. `Testing`, `Demo + PR Reviews` and
-   `Discussions` are not plan entries.
+   is a plan entry with no priced line. Specs, `Design`, the lines after
+   the last stage, `Testing`, `Demo + PR Reviews` and `Discussions` are not plan entries.
 10. **Unverified answers.** For each plan entry that depends on an open item
     answered `unverified`, find the line that prices it. That line must be
     named in `Assumptions:` as one that sets the top of the `Range:`, or the

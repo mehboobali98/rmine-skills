@@ -25,6 +25,15 @@ SECTION_RE = re.compile(r"^(?P<name>\S.*?)\s+\((?P<value>N/A|" + NUM + r"\s*(?:h
 DISCUSSION_RE = re.compile(r"^Discussions \+ Additional cases:\s*(?P<hours>" + NUM + r")\s*(?:hrs?|hours?)\s*$")
 # A priced line item ends in "(2 hr)"; sub-details must not.
 PRICED_RE = re.compile(r"\((?P<hours>" + NUM + r")\s*(?:hrs?|hours?)\)\s*$")
+# The stage layout: "Stage 2: scheduled exports", and under it the parts that
+# make up its hours, "0.5 hr: export button". Hours lead a part and trail a
+# line item, so the two can't be mistaken for each other.
+STAGE_RE = re.compile(r"^Stage\s+\d+\b(?P<name>.*)$", re.I)
+PART_RE = re.compile(r"^(?P<hours>" + NUM + r")\s*(?:hrs?|hours?):\s+(?=\S)")
+STAGE_SECTIONS = ("design", "development")
+# Lines every staged estimate answers for once, as (what to call it, a word that names it)
+SHARED_LINES = (("final testing", "testing"), ("PR reviews", "pr review"), ("the demo", "demo"), ("QA fixes", "qa"))
+REVIEW_RE = re.compile(r"^(?:code review|careful read|review and refine|refine)", re.I)
 CONFIDENCE_RE = re.compile(r"^Confidence:\s*(High|Medium|Low)\b\s*(?P<why>.*)$")
 DATE_RE = re.compile(r"^Date:\s*(\d{4}-\d{2}-\d{2})\s*$")
 MODES = ("agent-driven", "hand-written")
@@ -68,6 +77,11 @@ def levels_of(lines, start):
         if i > start and line.strip()
     })
     return {width: level for level, width in enumerate(widths)}
+
+
+def is_stage_layout(section_names):
+    """True for the Design / Development layout, False for one section per layer."""
+    return any(name.strip().lower() in STAGE_SECTIONS for name in section_names)
 
 
 def hours_of(value):
@@ -237,6 +251,7 @@ def check_estimate(path, offset, lines):
     # --- sections, line items, sub-details -----------------------------------
     sections = []       # (line_no, name, declared_hours or None for N/A)
     items = []          # list per section, of (line_no, hours)
+    outline = []        # list per section, of [line_no, text, hours or None, [(line_no, text) below it]]
     gaps = []           # named gaps under the Discussions line
     in_discussion = False
     seen_total = False
@@ -261,12 +276,14 @@ def check_estimate(path, offset, lines):
             if discussion:
                 sections.append((i, "Discussions + Additional cases", float(discussion.group("hours"))))
                 items.append([])
+                outline.append([])
                 in_discussion = True
                 continue
             section = SECTION_RE.match(text)
             if section:
                 sections.append((i, section.group("name"), hours_of(section.group("value"))))
                 items.append([])
+                outline.append([])
                 in_discussion = False
                 continue
             flag(i, f"top-level line is neither a section heading nor the Total: {text!r}")
@@ -283,6 +300,8 @@ def check_estimate(path, offset, lines):
             # freely, and the section total still has to account for whatever
             # its siblings *are* priced at, so nothing hides here.
             priced = PRICED_RE.search(text)
+            if outline:
+                outline[-1].append([i, text, float(priced.group("hours")) if priced else None, []])
             if not priced:
                 continue
             if not sections:
@@ -290,6 +309,8 @@ def check_estimate(path, offset, lines):
             else:
                 items[-1].append((i, float(priced.group("hours"))))
         else:
+            if outline and outline[-1]:
+                outline[-1][-1][3].append((i, text))
             if PRICED_RE.search(text):
                 flag(i, "sub-details justify a line item's hours, they don't carry their own")
 
@@ -323,6 +344,10 @@ def check_estimate(path, offset, lines):
     if abs(summed_sections - total_hours) > 1e-9:
         flag(last_i, f"Total is {total_hours} but the sections sum to {summed_sections:g}")
 
+    if is_stage_layout(name for _, name, _ in sections):
+        check_stages(sections, outline, flag, lambda text: problems.append(f"{path}:{offset + 1}: {text}"))
+        return problems
+
     # --- the layers must be accounted for, not omitted -----------------------
     named = " ".join(name for _, name, _ in sections).lower()
     for layer in ("backend", "frontend"):
@@ -330,6 +355,54 @@ def check_estimate(path, offset, lines):
             problems.append(f"{path}:{offset + 1}: no {layer.title()} section — an untouched layer gets `N/A`, not omission")
 
     return problems
+
+
+def check_stages(sections, outline, flag, missing):
+    """The rules only the Design / Development layout has."""
+    lines_of = {}
+    for (i, name, _), lines in zip(sections, outline):
+        key = name.strip().lower()
+        if key in STAGE_SECTIONS:
+            lines_of[key] = lines
+        else:
+            flag(i, f"{name} belongs to the layer layout; a staged estimate has Design and Development only, don't mix them")
+    for key in STAGE_SECTIONS:
+        if key not in lines_of:
+            missing(f"no {key.title()} section. Say `N/A` when it needs no hours, don't leave it out")
+
+    for i, text, hours, below in lines_of.get("design", []):
+        if text.lower().startswith("discussion") and hours and not below:
+            flag(i, "name the questions these hours buy, or drop the line — unnamed, they're padding")
+
+    if "development" not in lines_of:
+        return
+    shared = []
+    stages = 0
+    for i, text, hours, below in lines_of["development"]:
+        stage = STAGE_RE.match(text)
+        if not stage:
+            shared.append(text.lower())
+            if hours and REVIEW_RE.match(text):
+                flag(i, "reviewing and refining a stage's diff is already inside each stage's hours; drop this line")
+            continue
+        stages += 1
+        if not PRICED_RE.sub("", stage.group("name")).strip(" :.-—–"):
+            flag(i, "name what the stage delivers, e.g. `Stage 1: export from the listing`")
+        if hours is None:
+            flag(i, "a stage carries its own hours")
+            continue
+        parts = [(n, float(m.group("hours"))) for n, m in ((n, PART_RE.match(t)) for n, t in below) if m]
+        for n, part in parts:
+            if off_grid(part):
+                flag(n, f"{part} is not a multiple of the 0.25 hr granularity")
+        summed = sum(part for _, part in parts)
+        if parts and abs(summed - hours) > 1e-9:
+            flag(i, f"the stage declares {hours:g} but its parts sum to {summed:g}")
+    if not stages:
+        missing("no `Stage N:` line under Development; name each stage by what it delivers")
+    for label, word in SHARED_LINES:
+        if not any(word in text for text in shared):
+            missing(f"no line for {label} under Development; price it once for the ticket, or say `N/A`")
 
 
 def collect(paths):
