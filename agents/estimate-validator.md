@@ -80,8 +80,8 @@ judgment no script can make.**
 9. **Plan coverage.** Each development line, or each part of a stage, names the plan entry it prices in
    its first sub-detail (`Plan 3.`). A priced line with no plan entry is a
    finding, unless it says `Not in plan.` and the spec asks for the work. So
-   is a plan entry with no priced line. `Design`, the lines after the last
-   stage, `Testing`, `Demo + PR Reviews` and `Discussions` are not plan entries.
+   is a plan entry with no priced line. Specs, `Design`, the lines after
+   the last stage, `Testing`, `Demo + PR Reviews` and `Discussions` are not plan entries.
 10. **Unverified answers.** For each plan entry that depends on an open item
     answered `unverified`, find the line that prices it. That line must be
     named in `Assumptions:` as one that sets the top of the `Range:`, or the

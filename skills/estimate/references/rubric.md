@@ -68,7 +68,11 @@ makes estimate and logged hours comparable without splitting anything by hand.
   separate line for code review. The anchors already include it, so a second
   line would charge the same hours twice.
 - **Parts carry the pricing.** Each is one priced piece, hours first, with its
-  plan entry and anchor row under it, and they sum to the stage.
+  plan entry and anchor row under it, and they sum to the stage. When a part
+  covers two anchor rows, add them and name both.
+- **A check that could change the design belongs in its stage**, not in final
+  testing. A timed run on large data that may force another query or an index
+  has to happen before that stage is merged.
 - **More stages never means more hours.** Cutting a stage in two moves its
   parts; it doesn't add any. If a total grows because of how the work was cut,
   a part was counted twice.
@@ -143,9 +147,10 @@ the estimator feels:
   an existing in-repo pattern the estimator read.
 - **Medium** — a few line items had no close anchor row, or a pattern the work
   depends on couldn't be confirmed in the codebase.
-- **Low** — hours had to be set aside for open questions, or several line items are
-  judgment rather than calibration. A Low estimate is a range presented as a
-  number; say so when handing it to anyone.
+- **Low** — the open questions could change what gets built or move the total by
+  a quarter or more, or several line items are judgment rather than calibration.
+  One small question with a stated assumption is Medium. A Low estimate is a
+  range presented as a number; say so when handing it to anyone.
 
 Always name the one thing driving the grade. `Confidence: Medium` alone tells
 a reader nothing they can act on; `Confidence: Medium — no anchor row covers
@@ -168,10 +173,12 @@ of the **stage hours**, all stages added together.
 - **Plan, technical decisions and stages**: 10–15%, at least 0.5. The lower end
   is for large tickets and for work that follows an existing pattern.
 - **Discussions and approval**: 0.5 for each open question a person has to
-  answer, 4 at most. Name every question under the line, or drop it. A question
+  answer, 4 at most. Name every question under the line, or drop it. That
+  includes one the plan missed; say in `Assumptions:` which answer you priced
+  and which stage a different answer would move. A question
   already answered on the ticket, or already priced in a stage, doesn't get
   bought again here.
-- **Specs** are a part of their stage, 10–15% of its other parts. The agent
+- **Specs** are a part of their stage with no plan entry to cite, 10–15% of its other parts. The agent
   writes them; the hours are deciding what to verify and reading what it wrote.
 - **Final testing**: 1–2 for each user flow someone clicks through from end to
   end, and for each run on a real device, an outside system or a large data
@@ -184,8 +191,12 @@ of the **stage hours**, all stages added together.
   the total.
 - **QA fixes and staging**: 10–15%, at least 0.5.
 
+On a ticket with under 5 stage hours, merge the lines after the last stage into
+one, as in the stage layout above.
+
 As a cross-check, all the lines around the stages together were about a third
-of the logged total. An estimate far from that needs a reason. Tickets that are
+of the logged total. An estimate far from that needs a reason. Under 5 stage
+hours the minimums weigh more, and about half is normal. Tickets that are
 mostly research don't fit these shares; price their questions directly.
 
 ## The non-development lines

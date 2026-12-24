@@ -31,8 +31,8 @@ the existing pattern it follows. Price it:
 - **Every plan entry is priced once.** In the stage layout an entry is a part
   of a stage (`0.5 hr: export button`); in the layer layout it is a line item.
   Its first sub-detail names the entry, as `Plan 3.` The lines that aren't
-  plan entries don't cite one: `Design` and the lines after the last stage, or
-  `Testing`, `Demo + PR Reviews` and `Discussions`.
+  plan entries don't cite one: specs, `Design` and the lines after the last
+  stage, or `Testing`, `Demo + PR Reviews` and `Discussions`.
 - **Group entries into stages by what can be reviewed and merged on its own**,
   in the order it would be built. A stage usually spans layers. Name it by what
   it delivers. Cutting the work into more stages must not change the total.
